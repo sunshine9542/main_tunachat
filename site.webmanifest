@@ -1,0 +1,22 @@
+{
+  "name": "떠나찾",
+  "short_name": "떠나찾",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png?v=7",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png?v=7",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFCF5",
+  "theme_color": "#7EC400"
+}
