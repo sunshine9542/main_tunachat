@@ -5,6 +5,7 @@ const PRODUCTS = {
 };
 
 const ADMIN_TOKEN_KEY = 'tunachat_shop_admin_token';
+let adminView = 0;
 
 function productFromQuery() {
   const value = new URLSearchParams(location.search).get('product');
@@ -250,6 +251,7 @@ function renderAdminOrders(data) {
 }
 
 async function fetchAdminOrders() {
+  const view = adminView;
   const error = document.getElementById('admin-error');
   const list = document.getElementById('admin-order-list');
   const response = await fetch('/api/shop-admin/orders', {
@@ -258,6 +260,10 @@ async function fetchAdminOrders() {
     body: '{}',
   });
   const data = await readJson(response);
+  if (view !== adminView || !sessionStorage.getItem(ADMIN_TOKEN_KEY)) {
+    if (list) list.innerHTML = '';
+    return;
+  }
   if (!response.ok) {
     sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     const logout = document.getElementById('admin-logout');
@@ -309,6 +315,7 @@ async function deleteAdminOrder(id) {
 }
 
 async function logoutAdmin() {
+  adminView += 1;
   await fetch('/api/shop-admin/logout', {
     method: 'POST',
     headers: adminHeaders(),

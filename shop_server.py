@@ -6,11 +6,12 @@ import hmac
 import json
 import os
 import secrets
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -18,7 +19,14 @@ ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("SHOP_ORDER_DIR", "/tmp/tunachat-shop-orders"))
 DATA_FILE = DATA_DIR / "orders.json"
 KEY_FILE = DATA_DIR / "order.key"
-ADMIN_PASSWORD = os.environ.get("SHOP_ADMIN_PASSWORD", "admin1234")
+ADMIN_PASSWORD_FILE = DATA_DIR / "admin.password"
+ORDER_LOCK = threading.RLock()
+BLOCKED_NAMES = {"orders.json", "order.key", "admin.password", "orders.tmp"}
+PUBLIC_SUFFIXES = {
+    ".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp",
+    ".ico", ".woff", ".woff2", ".pdf", ".txt", ".json", ".mp3", ".wav", ".m4a",
+    ".mp4", ".webm", ".ogg",
+}
 NOTICE_VERSION = "2026-12-13"
 RETENTION_DAYS = 365
 PBKDF2_ROUNDS = 200_000
@@ -42,6 +50,17 @@ def now_utc():
 def ensure_private_dir():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(DATA_DIR, 0o700)
+
+
+def load_admin_password():
+    env_password = os.environ.get("SHOP_ADMIN_PASSWORD", "").strip()
+    if env_password:
+        return env_password
+    ensure_private_dir()
+    if not ADMIN_PASSWORD_FILE.exists() or not ADMIN_PASSWORD_FILE.read_text(encoding="utf-8").strip():
+        ADMIN_PASSWORD_FILE.write_text(secrets.token_urlsafe(18), encoding="utf-8")
+    os.chmod(ADMIN_PASSWORD_FILE, 0o600)
+    return ADMIN_PASSWORD_FILE.read_text(encoding="utf-8").strip()
 
 
 def load_fernet():
@@ -124,6 +143,11 @@ def migrate_order(order):
 
 
 def load_orders():
+    with ORDER_LOCK:
+        return _load_orders()
+
+
+def _load_orders():
     if not DATA_FILE.exists():
         return []
     try:
@@ -148,11 +172,16 @@ def load_orders():
             changed = True
         kept.append(migrated)
     if changed or any("name" in item for item in data if isinstance(item, dict)):
-        save_orders(kept)
+        _save_orders(kept)
     return kept
 
 
 def save_orders(orders):
+    with ORDER_LOCK:
+        _save_orders(orders)
+
+
+def _save_orders(orders):
     ensure_private_dir()
     tmp = DATA_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(orders, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -230,6 +259,36 @@ class ShopHandler(SimpleHTTPRequestHandler):
         self.send_header("X-Frame-Options", "DENY")
         super().end_headers()
 
+    def static_blocked(self):
+        raw = unquote(urlparse(self.path).path)
+        parts = [part for part in raw.split("/") if part and part != "."]
+        if any(part.startswith(".") or part == ".." for part in parts):
+            return True
+        if parts and (parts[-1] in BLOCKED_NAMES or parts[-1].endswith(".tmp")):
+            return True
+        target = Path(self.translate_path(self.path)).resolve()
+        try:
+            target.relative_to(ROOT.resolve())
+        except ValueError:
+            return True
+        try:
+            target.relative_to(DATA_DIR.resolve())
+            return True
+        except (ValueError, OSError):
+            pass
+        if target.is_dir() or raw.endswith("/") or raw in ("", "/"):
+            return False
+        if target.exists() and target.is_file() and target.suffix.lower() not in PUBLIC_SUFFIXES:
+            return True
+        return False
+
+    def do_HEAD(self):
+        path = urlparse(self.path).path
+        if path.startswith("/api/") or self.static_blocked():
+            self.send_error(404)
+            return
+        super().do_HEAD()
+
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/api/shop-orders":
@@ -238,7 +297,7 @@ class ShopHandler(SimpleHTTPRequestHandler):
         if path.startswith("/api/"):
             self.send_json(404, {"error": "없는 요청입니다."})
             return
-        if path.endswith("orders.json") or path.endswith("order.key"):
+        if self.static_blocked():
             self.send_error(404)
             return
         super().do_GET()
@@ -288,6 +347,10 @@ class ShopHandler(SimpleHTTPRequestHandler):
         return ""
 
     def create_order(self, body):
+        with ORDER_LOCK:
+            self._create_order(body)
+
+    def _create_order(self, body):
         if body.get("consent") is not True:
             self.send_json(400, {"error": "개인정보 수집·이용에 동의해야 주문을 남길 수 있습니다."})
             return
@@ -328,9 +391,9 @@ class ShopHandler(SimpleHTTPRequestHandler):
                 "depositor": depositor[:80],
             }),
         }
-        orders = load_orders()
+        orders = _load_orders()
         orders.insert(0, order)
-        save_orders(orders)
+        _save_orders(orders)
         self.send_json(201, {"id": order["id"]})
 
     def view_order(self, body):
@@ -352,13 +415,17 @@ class ShopHandler(SimpleHTTPRequestHandler):
         self.send_json(200, private_order(order))
 
     def delete_own_order(self, body):
+        with ORDER_LOCK:
+            self._delete_own_order(body)
+
+    def _delete_own_order(self, body):
         order_id = str(body.get("id", ""))
         password = str(body.get("password", ""))
         key = client_key(self, "delete:" + order_id)
         if is_locked(key):
             self.send_json(429, {"error": "삭제 확인이 잠시 제한되었습니다. 15분 뒤 다시 시도해 주세요."})
             return
-        orders = load_orders()
+        orders = _load_orders()
         order = next((item for item in orders if item.get("id") == order_id), None)
         if not order:
             self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
@@ -368,7 +435,7 @@ class ShopHandler(SimpleHTTPRequestHandler):
             self.send_json(403, {"error": "비밀번호가 올바르지 않습니다."})
             return
         clear_failures(key)
-        save_orders([item for item in orders if item.get("id") != order_id])
+        _save_orders([item for item in orders if item.get("id") != order_id])
         self.send_json(200, {"deleted": True})
 
     def admin_login(self, body):
@@ -377,7 +444,7 @@ class ShopHandler(SimpleHTTPRequestHandler):
             self.send_json(429, {"error": "로그인 시도가 잠시 제한되었습니다. 15분 뒤 다시 시도해 주세요."})
             return
         password = str(body.get("password", ""))
-        if not digest_matches(ADMIN_PASSWORD, password):
+        if not digest_matches(load_admin_password(), password):
             note_failure(key)
             self.send_json(403, {"error": "비밀번호가 올바르지 않습니다."})
             return
@@ -395,11 +462,12 @@ class ShopHandler(SimpleHTTPRequestHandler):
             self.send_json(401, {"error": "관리자 확인이 필요합니다."})
             return
         order_id = str(body.get("id", ""))
-        orders = load_orders()
-        if not any(item.get("id") == order_id for item in orders):
-            self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
-            return
-        save_orders([item for item in orders if item.get("id") != order_id])
+        with ORDER_LOCK:
+            orders = _load_orders()
+            if not any(item.get("id") == order_id for item in orders):
+                self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
+                return
+            _save_orders([item for item in orders if item.get("id") != order_id])
         self.send_json(200, {"deleted": True})
 
     def admin_logout(self):
@@ -416,6 +484,7 @@ class ShopHandler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    load_admin_password()
     load_orders()
     port = int(os.environ.get("PORT", "8080"))
     server = ThreadingHTTPServer(("0.0.0.0", port), ShopHandler)
