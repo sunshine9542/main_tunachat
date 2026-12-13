@@ -21,6 +21,13 @@ body {
 
 a { color: inherit; }
 
+.shop-note a,
+.shop-guide a,
+.shop-detail a {
+  color: var(--lime-dark);
+  font-weight: 600;
+}
+
 .shop-header {
   position: sticky;
   top: 0;
