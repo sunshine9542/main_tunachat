@@ -150,13 +150,7 @@ function detailHtml(order) {
     '</dl>' +
     '<div class="order-transfer">' +
       '<h3>송금 안내</h3>' +
-      '<p>아래 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>' +
-      '<dl class="order-secret-meta">' +
-        '<div><dt>은행</dt><dd class="shop-price-value" aria-label="은행"></dd></div>' +
-        '<div><dt>계좌번호</dt><dd class="shop-price-value" aria-label="계좌번호"></dd></div>' +
-        '<div><dt>예금주</dt><dd class="shop-price-value" aria-label="예금주"></dd></div>' +
-      '</dl>' +
-      '<p>입금이 확인되면 라이팅과 드로잉은 책과 쿠폰을 택배로, 레코딩은 쿠폰을 이메일로 보냅니다.</p>' +
+      '<p>주문 화면에 안내된 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>' +
     '</div>' +
     '<button class="detail-cta detail-cta-ghost" id="order-delete" type="button">이 주문 삭제</button>';
 }

@@ -569,6 +569,33 @@ a { color: inherit; }
 .order-transfer { margin-top: 8px; }
 .order-transfer h3 { font-size: 0.95rem; margin-bottom: 6px; }
 
+.order-transfer-advance {
+  background: #fff;
+  border-radius: 24px;
+  padding: 24px;
+  margin: 0 0 16px;
+  max-width: 640px;
+}
+
+.order-transfer-advance h2 {
+  font-size: 1.05rem;
+  margin-bottom: 8px;
+}
+
+.order-transfer-advance p {
+  margin-bottom: 10px;
+  font-size: 0.95rem;
+}
+
+.order-transfer-advance .order-secret-meta div {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+
+.order-transfer-advance .shop-price-value {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .shop-footer a { text-decoration: underline; text-underline-offset: 2px; }
 .shop-footer p + p { margin-top: 4px; }
 
@@ -643,4 +670,10 @@ a { color: inherit; }
   .shop-footer { width: min(1120px, calc(100% - 28px)); }
   .shop-hero { padding-top: 32px; }
   .detail-block { padding: 22px 18px; }
+  .order-transfer-advance,
+  .order-form,
+  .order-done,
+  .order-secret-panel { padding: 18px; }
+  .order-transfer-advance .order-secret-meta div,
+  .order-secret-meta div { grid-template-columns: 64px minmax(0, 1fr); }
 }
