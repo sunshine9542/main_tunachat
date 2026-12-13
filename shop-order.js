@@ -17,15 +17,17 @@ function syncOrderFields() {
   const addressWrap = document.getElementById('order-address-wrap');
   const emailWrap = document.getElementById('order-email-wrap');
   const emailNote = document.getElementById('order-email-note');
-  const emailLabel = emailWrap;
+  const emailLabel = document.getElementById('order-email-label');
+  const addressRequired = document.getElementById('order-address-required');
   if (!product || !addressWrap || !emailWrap) return;
-  const needsAddress = PRODUCTS[product.value].needsAddress;
+  const needsAddress = PRODUCTS[product.value] ? PRODUCTS[product.value].needsAddress : false;
   addressWrap.hidden = !needsAddress;
   emailWrap.hidden = false;
   document.getElementById('order-address').required = needsAddress;
+  if (addressRequired) addressRequired.hidden = !needsAddress;
   document.getElementById('order-email').required = true;
-  if (emailLabel && emailLabel.firstChild) {
-    emailLabel.firstChild.textContent = needsAddress ? '안내를 받을 이메일' : '안내와 쿠폰을 받을 이메일';
+  if (emailLabel) {
+    emailLabel.textContent = needsAddress ? '안내를 받을 이메일' : '안내와 쿠폰을 받을 이메일';
   }
   if (emailNote) {
     emailNote.textContent = needsAddress
