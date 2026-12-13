@@ -4,6 +4,10 @@
   "framework": null,
   "rewrites": [
     { "source": "/", "destination": "/index.html" },
+    { "source": "/shop", "destination": "/shop.html" },
+    { "source": "/shop/", "destination": "/shop.html" },
+    { "source": "/tunachat-coupon", "destination": "/shop.html" },
+    { "source": "/tunachat-coupon/", "destination": "/shop.html" },
     {
       "source": "/((?!.*\\.(?:html|css|js|ico|png|jpg|jpeg|gif|svg|webp|woff|woff2|pdf|txt|json)).*)",
       "destination": "/index.html"

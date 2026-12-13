@@ -38,6 +38,10 @@
 
     /* ── 탭 네비 ── */
     .admin-tabs { background: white; border-bottom: 1px solid #e5e7eb; padding: 0 24px; display: flex; flex-shrink: 0; overflow-x: auto; scrollbar-width: none; }
+    @media (max-width: 720px) {
+      .admin-tabs { flex-wrap: wrap; padding: 0 8px; }
+      .tab-btn { padding: 12px 10px; }
+    }
     .admin-tabs::-webkit-scrollbar { display: none; }
     .tab-btn { padding: 16px 18px; border: none; background: transparent; font-size: 14px; font-weight: 500; color: #999; cursor: pointer; border-bottom: 3px solid transparent; transition: all .2s; white-space: nowrap; font-family: inherit; }
     .tab-btn.active { color: #7BC74E; border-bottom-color: #7BC74E; font-weight: 700; }
@@ -188,6 +192,7 @@
     <button class="tab-btn" onclick="showTab('missions')">🎵 미션 음원</button>
     <button class="tab-btn" onclick="showTab('posts')">📝 게시물 관리</button>
     <button class="tab-btn" onclick="showTab('data')">💾 데이터 관리</button>
+    <a class="tab-btn" href="shop-admin.html" style="text-decoration:none; display:inline-flex; align-items:center;">🛒 주문 문의</a>
   </nav>
 
   <div class="admin-content">

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>비밀글 주문 · 떠나찾 상점</title>
+  <link rel="icon" href="favicon.png?v=2" type="image/png">
+  <link rel="stylesheet" href="shop.css?v=17">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="shop-header">
+    <div class="shop-header-inner">
+      <a class="shop-brand" href="shop.html">
+        <img src="favicon.png?v=2" alt="">
+        <span>떠나찾 상점</span>
+      </a>
+      <a class="shop-back" href="shop-board.html">게시판</a>
+    </div>
+  </header>
+
+  <main class="shop-main">
+    <section class="shop-hero order-hero">
+      <p class="shop-kicker">SECRET ORDER</p>
+      <h1>비밀글로 주문하기</h1>
+      <p class="shop-lead">주문 내용을 적기 전에 아래 송금 안내를 확인해 주세요. 비밀글을 남긴 뒤, 안내된 계좌로 송금합니다.</p>
+    </section>
+
+    <section class="order-transfer order-transfer-advance" aria-labelledby="order-transfer-title">
+      <h2 id="order-transfer-title">송금 안내</h2>
+      <p>아래 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>
+      <dl class="order-secret-meta">
+        <div><dt>은행</dt><dd class="shop-price-value" aria-label="은행">신한은행</dd></div>
+        <div><dt>계좌번호</dt><dd class="shop-price-value" aria-label="계좌번호">100-033-620126</dd></div>
+        <div><dt>예금주</dt><dd class="shop-price-value" aria-label="예금주">소리꼴라쥬(주)</dd></div>
+      </dl>
+      <p>입금이 확인되면 라이팅과 드로잉은 책과 쿠폰을 택배로, 레코딩은 쿠폰을 이메일로 보냅니다.</p>
+    </section>
+
+    <section class="shop-contact" aria-labelledby="shop-contact-title">
+      <h2 id="shop-contact-title">문의</h2>
+      <p>주문 안내는 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a>에서 보냅니다.</p>
+      <p>추가 문의가 있으면 그 메일이나 <a href="shop-board.html">사이트 비밀글문의</a>를 이용해 주세요.</p>
+    </section>
+
+    <form id="order-form" class="order-form">
+      <label><span class="order-label-text">상품</span>
+        <select id="order-product">
+          <option value="writing">힐링라이팅</option>
+          <option value="recording">힐링레코딩</option>
+          <option value="drawing">힐링드로잉</option>
+        </select>
+      </label>
+      <label><span class="order-label-text">이름 <span class="order-required">필수</span></span>
+        <input id="order-name" type="text" autocomplete="name" required>
+      </label>
+      <label><span class="order-label-text">연락처 (전화번호) <span class="order-required">필수</span></span>
+        <input id="order-phone" type="tel" autocomplete="tel" inputmode="tel" required>
+      </label>
+      <label id="order-address-wrap"><span class="order-label-text">받을 주소 <span class="order-required" id="order-address-required">필수</span></span>
+        <input id="order-address" type="text" autocomplete="street-address">
+      </label>
+      <label id="order-email-wrap"><span class="order-label-text"><span id="order-email-label">안내를 받을 이메일</span> <span class="order-required">필수</span></span>
+        <input id="order-email" type="email" autocomplete="email" required>
+      </label>
+      <p class="order-field-note" id="order-email-note">주문 안내를 받을 이메일 주소를 적어 주세요.</p>
+      <label><span class="order-label-text">입금자명 <span class="order-required">필수</span></span>
+        <input id="order-depositor" type="text" required>
+      </label>
+      <section class="cash-receipt-box" aria-labelledby="cash-receipt-title">
+        <h2 id="cash-receipt-title">현금영수증</h2>
+        <label class="cash-receipt-toggle">
+          <input id="order-cash-receipt" type="checkbox">
+          <span>현금영수증이 필요합니다</span>
+        </label>
+        <p class="order-field-note">선택 사항입니다. 현금영수증이 필요할 때만 표시해 주세요.</p>
+        <div id="order-cash-receipt-fields" class="cash-receipt-fields" hidden>
+          <fieldset>
+            <legend><span class="order-label-text">용도 <span class="order-required">필수</span></span></legend>
+            <label class="cash-receipt-choice">
+              <input type="radio" name="cash-receipt-purpose" id="cash-receipt-income" value="income" checked>
+              <span>소득공제용</span>
+            </label>
+            <label class="cash-receipt-choice">
+              <input type="radio" name="cash-receipt-purpose" id="cash-receipt-expense" value="expense">
+              <span>지출증빙용</span>
+            </label>
+          </fieldset>
+          <div id="cash-receipt-income-fields">
+            <label><span class="order-label-text">발급 번호 <span class="order-required">필수</span></span>
+              <input id="order-cash-receipt-number" type="text" inputmode="numeric" autocomplete="off" maxlength="40">
+            </label>
+            <p class="order-field-note">주문에 적은 전화번호를 기본으로 넣습니다. 다른 전화번호나 현금영수증 카드번호를 적을 수 있습니다.</p>
+          </div>
+          <div id="cash-receipt-expense-fields" hidden>
+            <label><span class="order-label-text">사업자등록번호 <span class="order-required">필수</span></span>
+              <input id="order-cash-receipt-business" type="text" inputmode="numeric" autocomplete="off" maxlength="20">
+            </label>
+          </div>
+        </div>
+      </section>
+      <label><span class="order-label-text">비밀글 비밀번호 <span class="order-required">필수</span></span>
+        <input id="order-password" type="password" minlength="8" required>
+      </label>
+      <label><span class="order-label-text">비밀글 비밀번호 재확인 <span class="order-required">필수</span></span>
+        <input id="order-password2" type="password" minlength="8" required>
+      </label>
+      <section class="privacy-box" aria-labelledby="privacy-box-title">
+        <h2 id="privacy-box-title">개인정보 수집·이용 안내</h2>
+        <p>주문 확인, 입금 확인, 주문 안내, 배송 또는 쿠폰 발송을 위해 아래 정보를 수집합니다. 현금영수증 요청은 선택 사항입니다.</p>
+        <ul>
+          <li>항목: 이름, 연락처(전화번호), 이메일, 입금자명, 비밀글 비밀번호, 라이팅·드로잉은 주소</li>
+          <li>현금영수증을 요청하면: 용도(소득공제용 또는 지출증빙용), 발급 번호(전화번호 또는 현금영수증 카드번호), 지출증빙용은 사업자등록번호</li>
+          <li>목적: 주문 처리, 주문 안내, 배송 또는 쿠폰 발송, 문의 응대, 요청한 경우 현금영수증 발급</li>
+          <li>보유: 주문일로부터 1년. 삭제 요청 시 그 전에 파기합니다.</li>
+          <li>제공: 라이팅·드로잉 배송을 위해 이름, 연락처, 주소가 택배 발송에 사용될 수 있습니다.</li>
+          <li>거부: 동의하지 않을 수 있으며, 동의하지 않으면 주문을 남길 수 없습니다. 현금영수증은 요청하지 않아도 주문할 수 있습니다.</li>
+        </ul>
+        <p><a href="shop-privacy.html">자세한 안내 보기</a></p>
+        <label class="privacy-consent">
+          <input id="order-consent" type="checkbox" aria-required="true">
+          <span>위 개인정보 수집·이용에 동의합니다. <span class="order-required">필수</span></span>
+        </label>
+      </section>
+      <p id="order-error" class="order-error" role="alert"></p>
+      <button class="detail-cta" type="submit">비밀글 남기기</button>
+    </form>
+  </main>
+
+  <footer class="shop-footer">
+    <p>떠나찾 힐링시리즈 · 소리꼴라쥬</p>
+    <p><a href="shop-privacy.html">주문 개인정보 안내</a></p>
+  </footer>
+  <script src="shop-order.js?v=9"></script>
+</body>
+</html>

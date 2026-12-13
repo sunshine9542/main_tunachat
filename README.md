@@ -11,7 +11,7 @@ cd /Users/sook.com/Downloads/떠나찾wep_app   # 또는 tunachat 프로젝트 �
 
 2. **로컬 서버 실행**:
 ```bash
-python3 -m http.server 8080
+python3 shop_server.py
 ```
 
 3. **브라우저에서 접속**:
