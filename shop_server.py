@@ -40,6 +40,10 @@ PRODUCTS = {
     "recording": {"name": "힐링레코딩", "needsAddress": False},
 }
 PERSONAL_FIELDS = ("name", "phone", "address", "email", "depositor")
+CASH_RECEIPT_PURPOSES = {
+    "income": "소득공제용",
+    "expense": "지출증빙용",
+}
 FAILED_ATTEMPTS = {}
 ADMIN_SESSIONS = {}
 SESSION_SECONDS = 30 * 60
@@ -94,6 +98,10 @@ def decrypt_personal(token):
     data = json.loads(raw.decode("utf-8"))
     result = {field: str(data.get(field, "")) for field in PERSONAL_FIELDS}
     result["noticeText"] = str(data.get("noticeText", ""))
+    result["cashReceipt"] = bool(data.get("cashReceipt"))
+    result["cashReceiptPurpose"] = str(data.get("cashReceiptPurpose", ""))
+    result["cashReceiptNumber"] = str(data.get("cashReceiptNumber", ""))
+    result["cashReceiptBusinessNumber"] = str(data.get("cashReceiptBusinessNumber", ""))
     return result
 
 
@@ -269,9 +277,27 @@ def public_order(order):
     }
 
 
+def cash_receipt_view(personal):
+    requested = bool(personal.get("cashReceipt"))
+    purpose_key = personal.get("cashReceiptPurpose", "")
+    purpose = CASH_RECEIPT_PURPOSES.get(purpose_key, "")
+    if not requested or purpose_key not in CASH_RECEIPT_PURPOSES:
+        return {
+            "cashReceiptRequested": False,
+            "cashReceiptPurpose": "",
+            "cashReceiptNumber": "",
+        }
+    number = personal.get("cashReceiptBusinessNumber", "") if purpose_key == "expense" else personal.get("cashReceiptNumber", "")
+    return {
+        "cashReceiptRequested": True,
+        "cashReceiptPurpose": purpose,
+        "cashReceiptNumber": number,
+    }
+
+
 def private_order(order):
     personal = decrypt_personal(order.get("secret", ""))
-    return {
+    result = {
         "id": order["id"],
         "product": order.get("product", ""),
         "productName": order.get("productName", ""),
@@ -284,6 +310,47 @@ def private_order(order):
         "noticeStatus": order.get("noticeStatus", ""),
         "noticeText": personal.get("noticeText", ""),
     }
+    result.update(cash_receipt_view(personal))
+    return result
+
+
+def normalize_issue_number(value):
+    return re.sub(r"\D", "", value)
+
+
+def read_cash_receipt(body, phone):
+    requested = body.get("cashReceipt") is True
+    if not requested:
+        return {
+            "cashReceipt": False,
+            "cashReceiptPurpose": "",
+            "cashReceiptNumber": "",
+            "cashReceiptBusinessNumber": "",
+        }, None
+    purpose = str(body.get("cashReceiptPurpose", "")).strip()
+    if purpose not in CASH_RECEIPT_PURPOSES:
+        return None, "현금영수증 용도를 선택해 주세요."
+    if purpose == "income":
+        number = str(body.get("cashReceiptNumber", "")).strip() or phone
+        digits = normalize_issue_number(number)
+        if len(digits) < 8 or len(digits) > 20 or len(number) > 40:
+            return None, "현금영수증 발급 번호를 확인해 주세요. 전화번호 또는 현금영수증 카드번호를 적어 주세요."
+        return {
+            "cashReceipt": True,
+            "cashReceiptPurpose": "income",
+            "cashReceiptNumber": number[:40],
+            "cashReceiptBusinessNumber": "",
+        }, None
+    business = str(body.get("cashReceiptBusinessNumber", "")).strip()
+    digits = normalize_issue_number(business)
+    if len(digits) != 10 or len(business) > 20:
+        return None, "사업자등록번호 10자리를 적어 주세요."
+    return {
+        "cashReceipt": True,
+        "cashReceiptPurpose": "expense",
+        "cashReceiptNumber": "",
+        "cashReceiptBusinessNumber": business[:20],
+    }, None
 
 
 def client_key(handler, scope):
@@ -447,6 +514,10 @@ class ShopHandler(SimpleHTTPRequestHandler):
         if not valid_email(email):
             self.send_json(400, {"error": "이메일 주소를 확인해 주세요."})
             return
+        cash_receipt, cash_error = read_cash_receipt(body, phone)
+        if cash_error:
+            self.send_json(400, {"error": cash_error})
+            return
         notice_text = guidance_text(product, info["name"])
         if mail_sender_configured():
             notice_status = "sent" if send_guidance_email(email, notice_text) else "not_sent"
@@ -472,6 +543,10 @@ class ShopHandler(SimpleHTTPRequestHandler):
                 "email": email[:120],
                 "depositor": depositor[:80],
                 "noticeText": notice_text,
+                "cashReceipt": cash_receipt["cashReceipt"],
+                "cashReceiptPurpose": cash_receipt["cashReceiptPurpose"],
+                "cashReceiptNumber": cash_receipt["cashReceiptNumber"],
+                "cashReceiptBusinessNumber": cash_receipt["cashReceiptBusinessNumber"],
             }),
         }
         orders = _load_orders()

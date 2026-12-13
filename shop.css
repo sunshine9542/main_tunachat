@@ -576,12 +576,13 @@ a { color: inherit; }
 
 .order-secret-meta div {
   display: grid;
-  grid-template-columns: 72px 1fr;
+  grid-template-columns: minmax(72px, 7.4em) minmax(0, 1fr);
   gap: 10px;
   align-items: baseline;
 }
 
 .order-secret-meta dt { color: var(--muted); font-weight: 600; font-size: 0.86rem; }
+.order-secret-meta dd { min-width: 0; overflow-wrap: anywhere; }
 
 .admin-order-list {
   display: grid;
@@ -645,6 +646,43 @@ a { color: inherit; }
 .privacy-box li + li { margin-top: 4px; }
 .privacy-box a { text-decoration: underline; text-underline-offset: 2px; }
 
+.cash-receipt-box {
+  display: grid;
+  gap: 8px;
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.cash-receipt-box h2 {
+  font-size: 0.98rem;
+}
+
+.cash-receipt-fields {
+  display: grid;
+  gap: 12px;
+}
+
+.cash-receipt-fields[hidden],
+.cash-receipt-fields [hidden] {
+  display: none !important;
+}
+
+.cash-receipt-fields fieldset {
+  border: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cash-receipt-fields legend {
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.order-form .cash-receipt-toggle,
+.order-form .cash-receipt-choice,
 .order-form .privacy-consent {
   display: flex;
   align-items: flex-start;
@@ -652,6 +690,8 @@ a { color: inherit; }
   font-weight: 600;
 }
 
+.order-form .cash-receipt-toggle input,
+.order-form .cash-receipt-choice input,
 .order-form .privacy-consent input {
   width: 18px;
   min-height: 18px;
@@ -706,5 +746,5 @@ a { color: inherit; }
   .order-done,
   .order-secret-panel { padding: 18px; }
   .order-transfer-advance .order-secret-meta div,
-  .order-secret-meta div { grid-template-columns: 64px minmax(0, 1fr); }
+  .order-secret-meta div { grid-template-columns: minmax(64px, 7.2em) minmax(0, 1fr); }
 }

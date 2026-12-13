@@ -6,6 +6,46 @@ const PRODUCTS = {
 
 const ADMIN_TOKEN_KEY = 'tunachat_shop_admin_token';
 let adminView = 0;
+let cashReceiptNumberEdited = false;
+let cashReceiptPhoneSeen = '';
+
+function digitsOnly(value) {
+  return String(value || '').replace(/\D/g, '');
+}
+
+function cashReceiptPurpose() {
+  const checked = document.querySelector('input[name="cash-receipt-purpose"]:checked');
+  return checked ? checked.value : 'income';
+}
+
+function fillCashReceiptNumberFromPhone() {
+  const phone = document.getElementById('order-phone');
+  const number = document.getElementById('order-cash-receipt-number');
+  if (!phone || !number || cashReceiptNumberEdited) return;
+  number.value = phone.value.trim();
+  cashReceiptPhoneSeen = phone.value.trim();
+}
+
+function syncCashReceiptFields() {
+  const box = document.getElementById('order-cash-receipt');
+  const fields = document.getElementById('order-cash-receipt-fields');
+  const incomeFields = document.getElementById('cash-receipt-income-fields');
+  const expenseFields = document.getElementById('cash-receipt-expense-fields');
+  const number = document.getElementById('order-cash-receipt-number');
+  const business = document.getElementById('order-cash-receipt-business');
+  if (!box || !fields || !incomeFields || !expenseFields || !number || !business) return;
+  const requested = box.checked;
+  const purpose = cashReceiptPurpose();
+  fields.hidden = !requested;
+  incomeFields.hidden = !requested || purpose !== 'income';
+  expenseFields.hidden = !requested || purpose !== 'expense';
+  number.required = requested && purpose === 'income';
+  business.required = requested && purpose === 'expense';
+  document.querySelectorAll('input[name="cash-receipt-purpose"]').forEach((input) => {
+    input.required = requested;
+  });
+  if (requested && purpose === 'income') fillCashReceiptNumberFromPhone();
+}
 
 function productFromQuery() {
   const value = new URLSearchParams(location.search).get('product');
@@ -55,6 +95,10 @@ async function submitSecretOrder(event) {
   const password = document.getElementById('order-password').value;
   const password2 = document.getElementById('order-password2').value;
   const consent = document.getElementById('order-consent').checked;
+  const cashReceipt = document.getElementById('order-cash-receipt').checked;
+  const cashReceiptPurposeValue = cashReceiptPurpose();
+  const cashReceiptNumber = document.getElementById('order-cash-receipt-number').value.trim();
+  const cashReceiptBusiness = document.getElementById('order-cash-receipt-business').value.trim();
   const error = document.getElementById('order-error');
   error.textContent = '';
 
@@ -76,16 +120,40 @@ async function submitSecretOrder(event) {
     error.textContent = '비밀번호가 서로 다릅니다.';
     return;
   }
+  if (cashReceipt) {
+    if (cashReceiptPurposeValue !== 'income' && cashReceiptPurposeValue !== 'expense') {
+      error.textContent = '현금영수증 용도를 선택해 주세요.';
+      return;
+    }
+    if (cashReceiptPurposeValue === 'income') {
+      const issueNumber = cashReceiptNumber || phone;
+      if (!issueNumber || digitsOnly(issueNumber).length < 8) {
+        error.textContent = '현금영수증 발급 번호를 확인해 주세요. 전화번호 또는 현금영수증 카드번호를 적어 주세요.';
+        return;
+      }
+    }
+    if (cashReceiptPurposeValue === 'expense' && digitsOnly(cashReceiptBusiness).length !== 10) {
+      error.textContent = '사업자등록번호 10자리를 적어 주세요.';
+      return;
+    }
+  }
   if (!consent) {
     error.textContent = '개인정보 수집·이용에 동의해야 주문을 남길 수 있습니다.';
     return;
+  }
+
+  const payload = { product, name, phone, address, email, depositor, password, consent: true, cashReceipt };
+  if (cashReceipt) {
+    payload.cashReceiptPurpose = cashReceiptPurposeValue;
+    if (cashReceiptPurposeValue === 'income') payload.cashReceiptNumber = cashReceiptNumber || phone;
+    if (cashReceiptPurposeValue === 'expense') payload.cashReceiptBusinessNumber = cashReceiptBusiness;
   }
 
   try {
     const response = await fetch('/api/shop-orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ product, name, phone, address, email, depositor, password, consent: true }),
+      body: JSON.stringify(payload),
     });
     const data = await readJson(response);
     if (!response.ok || !data.id) {
@@ -167,6 +235,21 @@ function noticeStatusLabel(status) {
   return '';
 }
 
+function cashReceiptDetailRows(order, escaped) {
+  if (!order.cashReceiptRequested) {
+    return '<div><dt>현금영수증</dt><dd data-cash="status">' + (escaped ? '요청 없음' : '') + '</dd></div>';
+  }
+  const numberLabel = order.cashReceiptPurpose === '지출증빙용' ? '사업자등록번호' : '발급 번호';
+  if (escaped) {
+    return '<div><dt>현금영수증</dt><dd>요청함</dd></div>' +
+      '<div><dt>용도</dt><dd>' + escapeHtml(order.cashReceiptPurpose || '') + '</dd></div>' +
+      '<div><dt>' + numberLabel + '</dt><dd>' + escapeHtml(order.cashReceiptNumber || '') + '</dd></div>';
+  }
+  return '<div><dt>현금영수증</dt><dd data-cash="status"></dd></div>' +
+    '<div><dt>용도</dt><dd data-cash="purpose"></dd></div>' +
+    '<div><dt>' + numberLabel + '</dt><dd data-cash="number"></dd></div>';
+}
+
 function detailHtml(order) {
   return '<h2>비밀글</h2>' +
     '<dl class="order-secret-meta">' +
@@ -176,6 +259,7 @@ function detailHtml(order) {
       (order.address ? '<div><dt>주소</dt><dd></dd></div>' : '') +
       '<div><dt>이메일</dt><dd></dd></div>' +
       '<div><dt>입금자명</dt><dd></dd></div>' +
+      cashReceiptDetailRows(order, false) +
       (order.noticeStatus ? '<div><dt>안내</dt><dd></dd></div>' : '') +
     '</dl>' +
     (order.noticeText ? '<p class="order-notice-text"></p>' : '') +
@@ -187,7 +271,7 @@ function detailHtml(order) {
 }
 
 function fillDetail(panel, order) {
-  const values = panel.querySelectorAll('.order-secret-meta dd');
+  const values = panel.querySelectorAll('.order-secret-meta dd:not([data-cash])');
   let index = 0;
   values[index++].textContent = order.productName || '';
   values[index++].textContent = order.name || '';
@@ -195,6 +279,12 @@ function fillDetail(panel, order) {
   if (order.address) values[index++].textContent = order.address;
   values[index++].textContent = order.email || '';
   values[index++].textContent = order.depositor || '';
+  const cashStatus = panel.querySelector('[data-cash="status"]');
+  if (cashStatus) cashStatus.textContent = order.cashReceiptRequested ? '요청함' : '요청 없음';
+  const cashPurpose = panel.querySelector('[data-cash="purpose"]');
+  if (cashPurpose) cashPurpose.textContent = order.cashReceiptPurpose || '';
+  const cashNumber = panel.querySelector('[data-cash="number"]');
+  if (cashNumber) cashNumber.textContent = order.cashReceiptNumber || '';
   if (order.noticeStatus) values[index++].textContent = noticeStatusLabel(order.noticeStatus);
   const notice = panel.querySelector('.order-notice-text');
   if (notice) notice.textContent = order.noticeText || '';
@@ -271,6 +361,7 @@ function renderAdminOrders(data) {
         (order.address ? '<div><dt>주소</dt><dd>' + escapeHtml(order.address) + '</dd></div>' : '') +
         '<div><dt>이메일</dt><dd>' + escapeHtml(order.email || '') + '</dd></div>' +
         '<div><dt>입금자명</dt><dd>' + escapeHtml(order.depositor) + '</dd></div>' +
+        cashReceiptDetailRows(order, true) +
         (order.noticeStatus ? '<div><dt>안내</dt><dd>' + escapeHtml(noticeStatusLabel(order.noticeStatus)) + '</dd></div>' : '') +
       '</dl>' +
       (order.noticeText ? '<p class="order-notice-text">' + escapeHtml(order.noticeText) + '</p>' : '') +
@@ -368,6 +459,29 @@ document.addEventListener('DOMContentLoaded', () => {
     product.value = productFromQuery();
     product.addEventListener('change', syncOrderFields);
     syncOrderFields();
+    const cashBox = document.getElementById('order-cash-receipt');
+    if (cashBox) {
+      cashBox.addEventListener('change', syncCashReceiptFields);
+      document.querySelectorAll('input[name="cash-receipt-purpose"]').forEach((input) => {
+        input.addEventListener('change', syncCashReceiptFields);
+      });
+      const phone = document.getElementById('order-phone');
+      const number = document.getElementById('order-cash-receipt-number');
+      if (phone) {
+        phone.addEventListener('input', () => {
+          if (!cashReceiptNumberEdited) fillCashReceiptNumberFromPhone();
+          else if (number && number.value.trim() === cashReceiptPhoneSeen) cashReceiptNumberEdited = false;
+          syncCashReceiptFields();
+        });
+      }
+      if (number) {
+        number.addEventListener('input', () => {
+          const phoneValue = phone ? phone.value.trim() : '';
+          cashReceiptNumberEdited = number.value.trim() !== '' && number.value.trim() !== phoneValue;
+        });
+      }
+      syncCashReceiptFields();
+    }
     form.addEventListener('submit', submitSecretOrder);
   }
   renderBoard();
