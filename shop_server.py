@@ -125,6 +125,9 @@ def guidance_text(product, product_name):
         "예금주: 소리꼴라쥬(주)\n\n"
         "입금자명은 주문에 적은 이름과 같게 보내 주세요.\n\n"
         + timing
+        + "\n\n"
+        + "주문 안내는 soricollage@naver.com에서 보냅니다.\n"
+        + "추가 문의가 있으면 그 메일이나 사이트 비밀글문의를 이용해 주세요."
     )
 
 

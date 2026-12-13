@@ -267,6 +267,10 @@ function detailHtml(order) {
       '<h3>송금 안내</h3>' +
       '<p>주문 화면에 안내된 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>' +
     '</div>' +
+    '<div class="shop-contact">' +
+      '<p>주문 안내는 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a>에서 보냅니다.</p>' +
+      '<p>추가 문의가 있으면 그 메일이나 사이트 비밀글문의를 이용해 주세요.</p>' +
+    '</div>' +
     '<button class="detail-cta detail-cta-ghost" id="order-delete" type="button">이 주문 삭제</button>';
 }
 
