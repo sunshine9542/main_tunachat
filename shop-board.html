@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>주문 게시판 · 떠나찾 상점</title>
+  <link rel="icon" href="favicon.png?v=2" type="image/png">
+  <link rel="stylesheet" href="shop.css?v=10">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="shop-header">
+    <div class="shop-header-inner">
+      <a class="shop-brand" href="shop.html">
+        <img src="favicon.png?v=2" alt="">
+        <span>떠나찾 상점</span>
+      </a>
+      <a class="shop-back" href="shop.html">목록</a>
+    </div>
+  </header>
+
+  <main class="shop-main">
+    <section class="shop-hero order-hero">
+      <p class="shop-kicker">ORDER BOARD</p>
+      <h1>주문 게시판</h1>
+      <p class="shop-lead">주문은 비밀글로 남습니다. 내용은 비밀번호를 입력해야 볼 수 있습니다.</p>
+      <a class="detail-cta order-new" href="shop-order.html">비밀글 남기기</a>
+    </section>
+
+    <section id="order-done" class="order-done" hidden>
+      <h2>비밀글을 남겼습니다</h2>
+      <p>아래 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>
+      <dl class="order-secret-meta">
+        <div><dt>은행</dt><dd class="shop-price-value" aria-label="은행"></dd></div>
+        <div><dt>계좌번호</dt><dd class="shop-price-value" aria-label="계좌번호"></dd></div>
+        <div><dt>예금주</dt><dd class="shop-price-value" aria-label="예금주"></dd></div>
+      </dl>
+      <p>입금이 확인되면 라이팅과 드로잉은 책과 쿠폰을 택배로, 레코딩은 쿠폰을 이메일로 보냅니다.</p>
+    </section>
+
+    <section id="order-secret-panel" class="order-secret-panel" hidden></section>
+
+    <section class="order-board" aria-label="비밀글 목록">
+      <div id="order-board-list"></div>
+    </section>
+  </main>
+
+  <footer class="shop-footer">
+    <p>떠나찾 힐링시리즈 · 소리꼴라쥬</p>
+  </footer>
+  <script src="shop-order.js?v=1"></script>
+</body>
+</html>

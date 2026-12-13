@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>비밀글 주문 · 떠나찾 상점</title>
+  <link rel="icon" href="favicon.png?v=2" type="image/png">
+  <link rel="stylesheet" href="shop.css?v=10">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <header class="shop-header">
+    <div class="shop-header-inner">
+      <a class="shop-brand" href="shop.html">
+        <img src="favicon.png?v=2" alt="">
+        <span>떠나찾 상점</span>
+      </a>
+      <a class="shop-back" href="shop-board.html">게시판</a>
+    </div>
+  </header>
+
+  <main class="shop-main">
+    <section class="shop-hero order-hero">
+      <p class="shop-kicker">SECRET ORDER</p>
+      <h1>비밀글로 주문하기</h1>
+      <p class="shop-lead">주문 내용을 비밀글로 남긴 뒤, 안내된 계좌로 송금해 주세요.</p>
+    </section>
+
+    <form id="order-form" class="order-form">
+      <label>상품
+        <select id="order-product">
+          <option value="writing">힐링라이팅</option>
+          <option value="recording">힐링레코딩</option>
+          <option value="drawing">힐링드로잉</option>
+        </select>
+      </label>
+      <label>이름
+        <input id="order-name" type="text" autocomplete="name" required>
+      </label>
+      <label>연락처
+        <input id="order-phone" type="tel" autocomplete="tel" required>
+      </label>
+      <label id="order-address-wrap">받을 주소
+        <input id="order-address" type="text" autocomplete="street-address">
+      </label>
+      <label id="order-email-wrap" hidden>쿠폰을 받을 이메일
+        <input id="order-email" type="email" autocomplete="email">
+      </label>
+      <label>입금자명
+        <input id="order-depositor" type="text" required>
+      </label>
+      <label>비밀글 비밀번호
+        <input id="order-password" type="password" minlength="4" required>
+      </label>
+      <label>비밀번호 확인
+        <input id="order-password2" type="password" minlength="4" required>
+      </label>
+      <p id="order-error" class="order-error" role="alert"></p>
+      <button class="detail-cta" type="submit">비밀글 남기기</button>
+    </form>
+  </main>
+
+  <footer class="shop-footer">
+    <p>떠나찾 힐링시리즈 · 소리꼴라쥬</p>
+  </footer>
+  <script src="shop-order.js?v=1"></script>
+</body>
+</html>
