@@ -1,33 +1,8 @@
-const ORDER_KEY = 'tunachat_shop_orders';
-
 const PRODUCTS = {
   writing: { name: '힐링라이팅', needsAddress: true },
   drawing: { name: '힐링드로잉', needsAddress: true },
   recording: { name: '힐링레코딩', needsAddress: false },
 };
-
-function readOrders() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(ORDER_KEY) || '[]');
-    return Array.isArray(raw) ? raw : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-function writeOrders(orders) {
-  localStorage.setItem(ORDER_KEY, JSON.stringify(orders));
-}
-
-function bytesToHex(buffer) {
-  return [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function hashPassword(password, salt) {
-  const data = new TextEncoder().encode(salt + ':' + password);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return bytesToHex(digest);
-}
 
 function productFromQuery() {
   const value = new URLSearchParams(location.search).get('product');
@@ -44,6 +19,14 @@ function syncOrderFields() {
   emailWrap.hidden = needsAddress;
   document.getElementById('order-address').required = needsAddress;
   document.getElementById('order-email').required = !needsAddress;
+}
+
+async function readJson(response) {
+  try {
+    return await response.json();
+  } catch (e) {
+    return {};
+  }
 }
 
 async function submitSecretOrder(event) {
@@ -76,25 +59,22 @@ async function submitSecretOrder(event) {
     return;
   }
 
-  const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(8)));
-  const order = {
-    id: 'o' + Date.now(),
-    product,
-    productName: PRODUCTS[product].name,
-    name,
-    phone,
-    address: PRODUCTS[product].needsAddress ? address : '',
-    email: PRODUCTS[product].needsAddress ? '' : email,
-    depositor,
-    salt,
-    passwordHash: await hashPassword(password, salt),
-    createdAt: new Date().toISOString(),
-  };
-  const orders = readOrders();
-  orders.unshift(order);
-  writeOrders(orders);
-  sessionStorage.setItem('tunachat_shop_order_done', order.id);
-  location.href = 'shop-board.html?done=' + encodeURIComponent(order.id);
+  try {
+    const response = await fetch('/api/shop-orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ product, name, phone, address, email, depositor, password }),
+    });
+    const data = await readJson(response);
+    if (!response.ok || !data.id) {
+      error.textContent = data.error || '주문을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+      return;
+    }
+    sessionStorage.setItem('tunachat_shop_order_done', data.id);
+    location.href = 'shop-board.html?done=' + encodeURIComponent(data.id);
+  } catch (e) {
+    error.textContent = '주문을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+  }
 }
 
 function formatDate(iso) {
@@ -107,10 +87,28 @@ function formatDate(iso) {
   return y + '.' + m + '.' + day;
 }
 
-function renderBoard() {
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[ch]));
+}
+
+async function renderBoard() {
   const list = document.getElementById('order-board-list');
   if (!list) return;
-  const orders = readOrders();
+  let orders = [];
+  try {
+    const response = await fetch('/api/shop-orders');
+    const data = await readJson(response);
+    orders = Array.isArray(data) ? data : [];
+  } catch (e) {
+    list.innerHTML = '<p class="order-empty">주문 게시판을 불러오지 못했습니다.</p>';
+    return;
+  }
   const doneId = new URLSearchParams(location.search).get('done') || sessionStorage.getItem('tunachat_shop_order_done');
   const done = document.getElementById('order-done');
   if (done && doneId && orders.some((order) => order.id === doneId)) {
@@ -121,9 +119,9 @@ function renderBoard() {
     return;
   }
   list.innerHTML = orders.map((order) => (
-    '<button type="button" class="order-row" data-id="' + order.id + '">' +
+    '<button type="button" class="order-row" data-id="' + escapeHtml(order.id) + '">' +
       '<span class="order-lock">비밀글</span>' +
-      '<span class="order-row-title">' + order.productName + ' 주문</span>' +
+      '<span class="order-row-title">' + escapeHtml(order.productName) + ' 주문</span>' +
       '<span class="order-row-date">' + formatDate(order.createdAt) + '</span>' +
     '</button>'
   )).join('');
@@ -132,28 +130,14 @@ function renderBoard() {
   });
 }
 
-async function openSecretOrder(id) {
-  const order = readOrders().find((item) => item.id === id);
-  const panel = document.getElementById('order-secret-panel');
-  if (!order || !panel) return;
-  const password = prompt('비밀글 비밀번호를 입력해 주세요.');
-  if (password == null) return;
-  const hash = await hashPassword(password, order.salt);
-  if (hash !== order.passwordHash) {
-    alert('비밀번호가 올바르지 않습니다.');
-    return;
-  }
-  const extra = order.address
-    ? '<div><dt>주소</dt><dd></dd></div>'
-    : '<div><dt>이메일</dt><dd></dd></div>';
-  panel.hidden = false;
-  panel.innerHTML =
-    '<h2>비밀글</h2>' +
+function detailHtml(order) {
+  const extraLabel = order.address ? '주소' : '이메일';
+  return '<h2>비밀글</h2>' +
     '<dl class="order-secret-meta">' +
       '<div><dt>상품</dt><dd></dd></div>' +
       '<div><dt>이름</dt><dd></dd></div>' +
       '<div><dt>연락처</dt><dd></dd></div>' +
-      extra +
+      '<div><dt>' + extraLabel + '</dt><dd></dd></div>' +
       '<div><dt>입금자명</dt><dd></dd></div>' +
     '</dl>' +
     '<div class="order-transfer">' +
@@ -166,13 +150,74 @@ async function openSecretOrder(id) {
       '</dl>' +
       '<p>입금이 확인되면 라이팅과 드로잉은 책과 쿠폰을 택배로, 레코딩은 쿠폰을 이메일로 보냅니다.</p>' +
     '</div>';
+}
+
+function fillDetail(panel, order) {
   const values = panel.querySelectorAll('.order-secret-meta dd');
   values[0].textContent = order.productName;
   values[1].textContent = order.name;
   values[2].textContent = order.phone;
   values[3].textContent = order.address || order.email;
   values[4].textContent = order.depositor;
+}
+
+async function openSecretOrder(id) {
+  const panel = document.getElementById('order-secret-panel');
+  if (!panel) return;
+  const password = prompt('비밀글 비밀번호를 입력해 주세요.');
+  if (password == null) return;
+  const response = await fetch('/api/shop-orders/view', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, password }),
+  });
+  const data = await readJson(response);
+  if (!response.ok) {
+    alert(data.error || '비밀글을 열 수 없습니다.');
+    return;
+  }
+  panel.hidden = false;
+  panel.innerHTML = detailHtml(data);
+  fillDetail(panel, data);
   panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function loadAdminOrders(event) {
+  event.preventDefault();
+  const password = document.getElementById('admin-password').value;
+  const error = document.getElementById('admin-error');
+  const list = document.getElementById('admin-order-list');
+  error.textContent = '';
+  const response = await fetch('/api/shop-admin/orders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  const data = await readJson(response);
+  if (!response.ok) {
+    error.textContent = data.error || '문의글을 불러오지 못했습니다.';
+    list.innerHTML = '';
+    return;
+  }
+  sessionStorage.setItem('tunachat_shop_admin', password);
+  if (!data.length) {
+    list.innerHTML = '<p class="order-empty">아직 들어온 문의글이 없습니다.</p>';
+    return;
+  }
+  list.innerHTML = data.map((order) => (
+    '<article class="admin-order">' +
+      '<h2>' + escapeHtml(order.productName) + ' 주문</h2>' +
+      '<p class="order-row-date">' + formatDate(order.createdAt) + '</p>' +
+      '<dl class="order-secret-meta">' +
+        '<div><dt>이름</dt><dd>' + escapeHtml(order.name) + '</dd></div>' +
+        '<div><dt>연락처</dt><dd>' + escapeHtml(order.phone) + '</dd></div>' +
+        (order.address
+          ? '<div><dt>주소</dt><dd>' + escapeHtml(order.address) + '</dd></div>'
+          : '<div><dt>이메일</dt><dd>' + escapeHtml(order.email) + '</dd></div>') +
+        '<div><dt>입금자명</dt><dd>' + escapeHtml(order.depositor) + '</dd></div>' +
+      '</dl>' +
+    '</article>'
+  )).join('');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -185,4 +230,13 @@ document.addEventListener('DOMContentLoaded', () => {
     form.addEventListener('submit', submitSecretOrder);
   }
   renderBoard();
+  const adminForm = document.getElementById('admin-order-form');
+  if (adminForm) {
+    adminForm.addEventListener('submit', loadAdminOrders);
+    const saved = sessionStorage.getItem('tunachat_shop_admin');
+    if (saved) {
+      document.getElementById('admin-password').value = saved;
+      adminForm.requestSubmit();
+    }
+  }
 });

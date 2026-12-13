@@ -552,6 +552,20 @@ a { color: inherit; }
 
 .order-secret-meta dt { color: var(--muted); font-weight: 600; font-size: 0.86rem; }
 
+.admin-order-list {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 28px;
+}
+
+.admin-order {
+  background: #fff;
+  border-radius: 20px;
+  padding: 18px 20px;
+}
+
+.admin-order h2 { font-size: 1.05rem; }
+
 .order-transfer { margin-top: 8px; }
 .order-transfer h3 { font-size: 0.95rem; margin-bottom: 6px; }
 
