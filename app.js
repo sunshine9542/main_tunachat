@@ -27,6 +27,7 @@ const STORAGE_KEYS = {
   userSession: 'contique_user_session',
   modeCoupons: 'contique_mode_coupons',
   accessLog: 'contique_access_log', // 일별 접속 기록 [{ date: 'YYYY-MM-DD', firstAt?: ts }]
+  lastVisitAt: 'contique_last_visit_at', // 마지막 접속 시각(ms). 반가워요 표시 간격에 사용
   playbackVolume: 'contique_playback_volume', // 0~100 정수, 재생 음량
 };
 
@@ -1987,16 +1988,37 @@ function autoLeaveSplash() {
   showAuthOverlay();
 }
 
-function leaveFrontDoorAfterShow(firstAppVisitToday, accountNickname) {
-  if (firstAppVisitToday) {
-    autoLeaveSplash();
-  } else if (!accountNickname) {
-    hideSplashOverlay();
+const GREETING_GAP_MS = 3 * 60 * 60 * 1000;
+
+function readLastVisitAt() {
+  const stored = Number(getData(STORAGE_KEYS.lastVisitAt));
+  if (Number.isFinite(stored) && stored > 0) return stored;
+  const profile = getAuthProfile();
+  const loginAt = profile && profile.lastLoginAt ? Number(profile.lastLoginAt) : 0;
+  return Number.isFinite(loginAt) && loginAt > 0 ? loginAt : 0;
+}
+
+function markLastVisitAt(now) {
+  try { setData(STORAGE_KEYS.lastVisitAt, now); } catch (_) {}
+}
+
+function visitedWithinGreetingGap(lastVisitAt, now) {
+  if (!lastVisitAt) return false;
+  return (now - lastVisitAt) < GREETING_GAP_MS;
+}
+
+function leaveFrontDoorAfterShow(accountNickname, showReturningGreeting) {
+  hideSplashOverlay();
+  if (!accountNickname) {
     showAuthOverlay();
-  } else {
-    hideSplashOverlay();
-    ensureReturningSession();
+    return;
   }
+  if (showReturningGreeting) {
+    try { setData(STORAGE_KEYS.storageConsentGiven, true); } catch (_) {}
+    showAuthOverlay();
+    return;
+  }
+  ensureReturningSession();
 }
 
 // 하단 네비 클릭
@@ -9022,6 +9044,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // 오늘 첫 접속인지는 기록을 남기기 전에 판단한다.
   const firstAppVisitToday = isFirstAppVisitToday();
   const accountNickname = savedAccountNickname();
+  const visitNow = Date.now();
+  const showReturningGreeting = !visitedWithinGreetingGap(readLastVisitAt(), visitNow);
+  markLastVisitAt(visitNow);
   // 일별 접속 기록 (활동 통계용)
   try { appendAccessLog(); } catch (_) {}
 
@@ -9136,7 +9161,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   frontDoorTimer = setTimeout(function () {
     frontDoorTimer = null;
-    leaveFrontDoorAfterShow(firstAppVisitToday, accountNickname);
+    leaveFrontDoorAfterShow(accountNickname, showReturningGreeting);
   }, 2000);
 
   // 맨 위로 가기 버튼
