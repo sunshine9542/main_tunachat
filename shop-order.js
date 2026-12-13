@@ -16,12 +16,22 @@ function syncOrderFields() {
   const product = document.getElementById('order-product');
   const addressWrap = document.getElementById('order-address-wrap');
   const emailWrap = document.getElementById('order-email-wrap');
+  const emailNote = document.getElementById('order-email-note');
+  const emailLabel = emailWrap;
   if (!product || !addressWrap || !emailWrap) return;
   const needsAddress = PRODUCTS[product.value].needsAddress;
   addressWrap.hidden = !needsAddress;
-  emailWrap.hidden = needsAddress;
+  emailWrap.hidden = false;
   document.getElementById('order-address').required = needsAddress;
-  document.getElementById('order-email').required = !needsAddress;
+  document.getElementById('order-email').required = true;
+  if (emailLabel && emailLabel.firstChild) {
+    emailLabel.firstChild.textContent = needsAddress ? '안내를 받을 이메일' : '안내와 쿠폰을 받을 이메일';
+  }
+  if (emailNote) {
+    emailNote.textContent = needsAddress
+      ? '주문 안내를 받을 이메일 주소를 적어 주세요.'
+      : '주문 안내와 쿠폰을 받을 이메일 주소를 적어 주세요.';
+  }
 }
 
 async function readJson(response) {
@@ -54,8 +64,10 @@ async function submitSecretOrder(event) {
     error.textContent = '받을 주소를 적어 주세요.';
     return;
   }
-  if (!PRODUCTS[product].needsAddress && !email) {
-    error.textContent = '쿠폰을 받을 이메일을 적어 주세요.';
+  if (!email) {
+    error.textContent = PRODUCTS[product].needsAddress
+      ? '안내를 받을 이메일을 적어 주세요.'
+      : '안내와 쿠폰을 받을 이메일을 적어 주세요.';
     return;
   }
   if (password !== password2) {
@@ -79,6 +91,7 @@ async function submitSecretOrder(event) {
       return;
     }
     sessionStorage.setItem('tunachat_shop_order_done', data.id);
+    sessionStorage.setItem('tunachat_shop_notice_status', data.noticeStatus || 'pending');
     location.href = 'shop-board.html?done=' + encodeURIComponent(data.id);
   } catch (e) {
     error.textContent = '주문을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';
@@ -121,6 +134,13 @@ async function renderBoard() {
   const done = document.getElementById('order-done');
   if (done && doneId && orders.some((order) => order.id === doneId)) {
     done.hidden = false;
+    const notice = document.getElementById('order-notice-status');
+    const status = sessionStorage.getItem('tunachat_shop_notice_status') || 'pending';
+    if (notice) {
+      if (status === 'sent') notice.textContent = '주문 안내를 이메일로 보냈습니다.';
+      else if (status === 'not_sent') notice.textContent = '주문은 저장되었지만 안내 메일은 보내지 못했습니다.';
+      else notice.textContent = '주문 안내 메일은 아직 보내지 않았습니다. 송금 안내는 주문 화면에서 확인할 수 있습니다.';
+    }
   }
   if (!orders.length) {
     list.innerHTML = '<p class="order-empty">아직 남긴 비밀글이 없습니다.</p>';
@@ -138,16 +158,25 @@ async function renderBoard() {
   });
 }
 
+function noticeStatusLabel(status) {
+  if (status === 'sent') return '안내 메일을 보냈습니다';
+  if (status === 'not_sent') return '안내 메일을 보내지 못했습니다';
+  if (status === 'pending') return '안내 메일 대기';
+  return '';
+}
+
 function detailHtml(order) {
-  const extraLabel = order.address ? '주소' : '이메일';
   return '<h2>비밀글</h2>' +
     '<dl class="order-secret-meta">' +
       '<div><dt>상품</dt><dd></dd></div>' +
       '<div><dt>이름</dt><dd></dd></div>' +
       '<div><dt>연락처</dt><dd></dd></div>' +
-      '<div><dt>' + extraLabel + '</dt><dd></dd></div>' +
+      (order.address ? '<div><dt>주소</dt><dd></dd></div>' : '') +
+      '<div><dt>이메일</dt><dd></dd></div>' +
       '<div><dt>입금자명</dt><dd></dd></div>' +
+      (order.noticeStatus ? '<div><dt>안내</dt><dd></dd></div>' : '') +
     '</dl>' +
+    (order.noticeText ? '<p class="order-notice-text"></p>' : '') +
     '<div class="order-transfer">' +
       '<h3>송금 안내</h3>' +
       '<p>주문 화면에 안내된 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>' +
@@ -157,11 +186,16 @@ function detailHtml(order) {
 
 function fillDetail(panel, order) {
   const values = panel.querySelectorAll('.order-secret-meta dd');
-  values[0].textContent = order.productName;
-  values[1].textContent = order.name;
-  values[2].textContent = order.phone;
-  values[3].textContent = order.address || order.email;
-  values[4].textContent = order.depositor;
+  let index = 0;
+  values[index++].textContent = order.productName || '';
+  values[index++].textContent = order.name || '';
+  values[index++].textContent = order.phone || '';
+  if (order.address) values[index++].textContent = order.address;
+  values[index++].textContent = order.email || '';
+  values[index++].textContent = order.depositor || '';
+  if (order.noticeStatus) values[index++].textContent = noticeStatusLabel(order.noticeStatus);
+  const notice = panel.querySelector('.order-notice-text');
+  if (notice) notice.textContent = order.noticeText || '';
 }
 
 async function openSecretOrder(id) {
@@ -205,6 +239,7 @@ async function deleteOwnOrder(id, password, panel) {
   panel.innerHTML = '';
   if (sessionStorage.getItem('tunachat_shop_order_done') === id) {
     sessionStorage.removeItem('tunachat_shop_order_done');
+    sessionStorage.removeItem('tunachat_shop_notice_status');
   }
   renderBoard();
 }
@@ -231,11 +266,12 @@ function renderAdminOrders(data) {
       '<dl class="order-secret-meta">' +
         '<div><dt>이름</dt><dd>' + escapeHtml(order.name) + '</dd></div>' +
         '<div><dt>연락처</dt><dd>' + escapeHtml(order.phone) + '</dd></div>' +
-        (order.address
-          ? '<div><dt>주소</dt><dd>' + escapeHtml(order.address) + '</dd></div>'
-          : '<div><dt>이메일</dt><dd>' + escapeHtml(order.email) + '</dd></div>') +
+        (order.address ? '<div><dt>주소</dt><dd>' + escapeHtml(order.address) + '</dd></div>' : '') +
+        '<div><dt>이메일</dt><dd>' + escapeHtml(order.email || '') + '</dd></div>' +
         '<div><dt>입금자명</dt><dd>' + escapeHtml(order.depositor) + '</dd></div>' +
+        (order.noticeStatus ? '<div><dt>안내</dt><dd>' + escapeHtml(noticeStatusLabel(order.noticeStatus)) + '</dd></div>' : '') +
       '</dl>' +
+      (order.noticeText ? '<p class="order-notice-text">' + escapeHtml(order.noticeText) + '</p>' : '') +
       '<button class="detail-cta detail-cta-ghost" type="button" data-delete="' + escapeHtml(order.id) + '">삭제</button>' +
     '</article>'
   )).join('');

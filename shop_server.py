@@ -5,9 +5,12 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
+import smtplib
 import threading
 import time
+from email.message import EmailMessage
 from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,7 +30,8 @@ PUBLIC_SUFFIXES = {
     ".ico", ".woff", ".woff2", ".pdf", ".txt", ".json", ".mp3", ".wav", ".m4a",
     ".mp4", ".webm", ".ogg",
 }
-NOTICE_VERSION = "2026-12-13"
+NOTICE_VERSION = "2026-12-13-email"
+EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 RETENTION_DAYS = 365
 PBKDF2_ROUNDS = 200_000
 PRODUCTS = {
@@ -81,12 +85,79 @@ def encrypt_personal(payload):
 
 
 def decrypt_personal(token):
+    empty = {field: "" for field in PERSONAL_FIELDS}
+    empty["noticeText"] = ""
     try:
         raw = load_fernet().decrypt(token.encode("utf-8"))
     except (InvalidToken, ValueError, AttributeError):
-        return {field: "" for field in PERSONAL_FIELDS}
+        return empty
     data = json.loads(raw.decode("utf-8"))
-    return {field: str(data.get(field, "")) for field in PERSONAL_FIELDS}
+    result = {field: str(data.get(field, "")) for field in PERSONAL_FIELDS}
+    result["noticeText"] = str(data.get("noticeText", ""))
+    return result
+
+
+def valid_email(value):
+    if not value or len(value) > 120 or any(ch in value for ch in "\r\n"):
+        return False
+    return EMAIL_PATTERN.fullmatch(value) is not None
+
+
+def guidance_text(product, product_name):
+    if product == "recording":
+        timing = "입금이 확인되면 이용쿠폰번호를 이 이메일로 보냅니다. 12시간 이내에 발송됩니다."
+    else:
+        timing = "입금이 확인되면 책과 앱이용쿠폰을 택배로 보냅니다."
+    return (
+        "떠나찾 상점 주문이 접수되었습니다.\n\n"
+        f"상품: {product_name}\n\n"
+        "아래 계좌로 송금해 주세요.\n"
+        "은행: 신한은행\n"
+        "계좌번호: 100-033-620126\n"
+        "예금주: 소리꼴라쥬(주)\n\n"
+        "입금자명은 주문에 적은 이름과 같게 보내 주세요.\n\n"
+        + timing
+    )
+
+
+def mail_sender_configured():
+    host = os.environ.get("SHOP_SMTP_HOST", "").strip()
+    sender = os.environ.get("SHOP_SMTP_FROM", "").strip()
+    return bool(host and sender and "@" in sender and "\n" not in sender and "\r" not in sender)
+
+
+def send_guidance_email(recipient, body):
+    if not mail_sender_configured():
+        return False
+    host = os.environ.get("SHOP_SMTP_HOST", "").strip()
+    sender = os.environ.get("SHOP_SMTP_FROM", "").strip()
+    port_text = os.environ.get("SHOP_SMTP_PORT", "").strip()
+    use_ssl = os.environ.get("SHOP_SMTP_SSL", "").strip() == "1" or port_text == "465"
+    try:
+        port = int(port_text) if port_text else (465 if use_ssl else 587)
+    except ValueError:
+        return False
+    message = EmailMessage()
+    message["Subject"] = "떠나찾 상점 주문 안내"
+    message["From"] = sender
+    message["To"] = recipient
+    message.set_content(body)
+    try:
+        if use_ssl:
+            client = smtplib.SMTP_SSL(host, port, timeout=10)
+        else:
+            client = smtplib.SMTP(host, port, timeout=10)
+        with client:
+            if not use_ssl and os.environ.get("SHOP_SMTP_STARTTLS", "1").strip() != "0":
+                client.starttls()
+            user = os.environ.get("SHOP_SMTP_USER", "").strip()
+            password = os.environ.get("SHOP_SMTP_PASSWORD", "")
+            if user:
+                client.login(user, password)
+            client.send_message(message)
+        return True
+    except (OSError, smtplib.SMTPException, ValueError):
+        return False
 
 
 def hash_password(password, salt, rounds=PBKDF2_ROUNDS):
@@ -210,6 +281,8 @@ def private_order(order):
         "email": personal["email"],
         "depositor": personal["depositor"],
         "createdAt": order.get("createdAt", ""),
+        "noticeStatus": order.get("noticeStatus", ""),
+        "noticeText": personal.get("noticeText", ""),
     }
 
 
@@ -368,9 +441,17 @@ class ShopHandler(SimpleHTTPRequestHandler):
         if info["needsAddress"] and not address:
             self.send_json(400, {"error": "받을 주소를 적어 주세요."})
             return
-        if not info["needsAddress"] and not email:
-            self.send_json(400, {"error": "쿠폰을 받을 이메일을 적어 주세요."})
+        if not email:
+            self.send_json(400, {"error": "안내를 받을 이메일을 적어 주세요."})
             return
+        if not valid_email(email):
+            self.send_json(400, {"error": "이메일 주소를 확인해 주세요."})
+            return
+        notice_text = guidance_text(product, info["name"])
+        if mail_sender_configured():
+            notice_status = "sent" if send_guidance_email(email, notice_text) else "not_sent"
+        else:
+            notice_status = "pending"
         salt = secrets.token_hex(16)
         order = {
             "id": "o" + secrets.token_hex(8),
@@ -383,18 +464,20 @@ class ShopHandler(SimpleHTTPRequestHandler):
             "passwordRounds": PBKDF2_ROUNDS,
             "consentAt": now_utc().isoformat(),
             "noticeVersion": NOTICE_VERSION,
+            "noticeStatus": notice_status,
             "secret": encrypt_personal({
                 "name": name[:80],
                 "phone": phone[:40],
                 "address": address[:200] if info["needsAddress"] else "",
-                "email": email[:120] if not info["needsAddress"] else "",
+                "email": email[:120],
                 "depositor": depositor[:80],
+                "noticeText": notice_text,
             }),
         }
         orders = _load_orders()
         orders.insert(0, order)
         _save_orders(orders)
-        self.send_json(201, {"id": order["id"]})
+        self.send_json(201, {"id": order["id"], "noticeStatus": notice_status})
 
     def view_order(self, body):
         order_id = str(body.get("id", ""))

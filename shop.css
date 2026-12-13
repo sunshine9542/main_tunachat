@@ -484,6 +484,20 @@ a { color: inherit; }
 
 .order-form .detail-cta { border: 0; cursor: pointer; width: fit-content; }
 
+.order-field-note {
+  margin-top: -8px;
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.admin-order .order-notice-text,
+.order-secret-panel .order-notice-text {
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  margin-top: 8px;
+}
+
 .order-error {
   color: #b42318;
   font-size: 0.88rem;

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>비밀글 주문 · 떠나찾 상점</title>
   <link rel="icon" href="favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="shop.css?v=13">
+  <link rel="stylesheet" href="shop.css?v=14">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -48,15 +48,16 @@
       <label>이름
         <input id="order-name" type="text" autocomplete="name" required>
       </label>
-      <label>연락처
-        <input id="order-phone" type="tel" autocomplete="tel" required>
+      <label>연락처 (전화번호)
+        <input id="order-phone" type="tel" autocomplete="tel" inputmode="tel" required>
       </label>
       <label id="order-address-wrap">받을 주소
         <input id="order-address" type="text" autocomplete="street-address">
       </label>
-      <label id="order-email-wrap" hidden>쿠폰을 받을 이메일
-        <input id="order-email" type="email" autocomplete="email">
+      <label id="order-email-wrap">안내를 받을 이메일
+        <input id="order-email" type="email" autocomplete="email" required>
       </label>
+      <p class="order-field-note" id="order-email-note">주문 안내를 받을 이메일 주소를 적어 주세요.</p>
       <label>입금자명
         <input id="order-depositor" type="text" required>
       </label>
@@ -68,10 +69,10 @@
       </label>
       <section class="privacy-box" aria-labelledby="privacy-box-title">
         <h2 id="privacy-box-title">개인정보 수집·이용 안내</h2>
-        <p>주문 확인, 입금 확인, 배송 또는 쿠폰 발송을 위해 아래 정보를 수집합니다.</p>
+        <p>주문 확인, 입금 확인, 주문 안내, 배송 또는 쿠폰 발송을 위해 아래 정보를 수집합니다.</p>
         <ul>
-          <li>항목: 이름, 연락처, 입금자명, 비밀글 비밀번호, 라이팅·드로잉은 주소, 레코딩은 이메일</li>
-          <li>목적: 주문 처리, 배송 또는 쿠폰 발송, 문의 응대</li>
+          <li>항목: 이름, 연락처(전화번호), 이메일, 입금자명, 비밀글 비밀번호, 라이팅·드로잉은 주소</li>
+          <li>목적: 주문 처리, 주문 안내, 배송 또는 쿠폰 발송, 문의 응대</li>
           <li>보유: 주문일로부터 1년. 삭제 요청 시 그 전에 파기합니다.</li>
           <li>제공: 라이팅·드로잉 배송을 위해 이름, 연락처, 주소가 택배 발송에 사용될 수 있습니다.</li>
           <li>거부: 동의하지 않을 수 있으며, 동의하지 않으면 주문을 남길 수 없습니다.</li>
@@ -91,6 +92,6 @@
     <p>떠나찾 힐링시리즈 · 소리꼴라쥬</p>
     <p><a href="shop-privacy.html">주문 개인정보 안내</a></p>
   </footer>
-  <script src="shop-order.js?v=5"></script>
+  <script src="shop-order.js?v=6"></script>
 </body>
 </html>
