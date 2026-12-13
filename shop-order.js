@@ -4,6 +4,8 @@ const PRODUCTS = {
   recording: { name: '힐링레코딩', needsAddress: false },
 };
 
+const ADMIN_TOKEN_KEY = 'tunachat_shop_admin_token';
+
 function productFromQuery() {
   const value = new URLSearchParams(location.search).get('product');
   return PRODUCTS[value] ? value : 'writing';
@@ -39,11 +41,12 @@ async function submitSecretOrder(event) {
   const depositor = document.getElementById('order-depositor').value.trim();
   const password = document.getElementById('order-password').value;
   const password2 = document.getElementById('order-password2').value;
+  const consent = document.getElementById('order-consent').checked;
   const error = document.getElementById('order-error');
   error.textContent = '';
 
-  if (!PRODUCTS[product] || !name || !phone || !depositor || password.length < 4) {
-    error.textContent = '이름, 연락처, 입금자명, 비밀번호를 확인해 주세요. 비밀번호는 4자 이상입니다.';
+  if (!PRODUCTS[product] || !name || !phone || !depositor || password.length < 8) {
+    error.textContent = '이름, 연락처, 입금자명, 비밀번호를 확인해 주세요. 비밀번호는 8자 이상입니다.';
     return;
   }
   if (PRODUCTS[product].needsAddress && !address) {
@@ -58,12 +61,16 @@ async function submitSecretOrder(event) {
     error.textContent = '비밀번호가 서로 다릅니다.';
     return;
   }
+  if (!consent) {
+    error.textContent = '개인정보 수집·이용에 동의해야 주문을 남길 수 있습니다.';
+    return;
+  }
 
   try {
     const response = await fetch('/api/shop-orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ product, name, phone, address, email, depositor, password }),
+      body: JSON.stringify({ product, name, phone, address, email, depositor, password, consent: true }),
     });
     const data = await readJson(response);
     if (!response.ok || !data.id) {
@@ -149,7 +156,8 @@ function detailHtml(order) {
         '<div><dt>예금주</dt><dd class="shop-price-value" aria-label="예금주"></dd></div>' +
       '</dl>' +
       '<p>입금이 확인되면 라이팅과 드로잉은 책과 쿠폰을 택배로, 레코딩은 쿠폰을 이메일로 보냅니다.</p>' +
-    '</div>';
+    '</div>' +
+    '<button class="detail-cta detail-cta-ghost" id="order-delete" type="button">이 주문 삭제</button>';
 }
 
 function fillDetail(panel, order) {
@@ -179,27 +187,44 @@ async function openSecretOrder(id) {
   panel.hidden = false;
   panel.innerHTML = detailHtml(data);
   fillDetail(panel, data);
+  const remove = document.getElementById('order-delete');
+  if (remove) {
+    remove.addEventListener('click', () => deleteOwnOrder(id, password, panel));
+  }
   panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-async function loadAdminOrders(event) {
-  event.preventDefault();
-  const password = document.getElementById('admin-password').value;
-  const error = document.getElementById('admin-error');
-  const list = document.getElementById('admin-order-list');
-  error.textContent = '';
-  const response = await fetch('/api/shop-admin/orders', {
+async function deleteOwnOrder(id, password, panel) {
+  if (!confirm('이 주문과 개인정보를 삭제할까요?')) return;
+  const response = await fetch('/api/shop-orders/delete', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ id, password }),
   });
   const data = await readJson(response);
   if (!response.ok) {
-    error.textContent = data.error || '문의글을 불러오지 못했습니다.';
-    list.innerHTML = '';
+    alert(data.error || '주문을 삭제하지 못했습니다.');
     return;
   }
-  sessionStorage.setItem('tunachat_shop_admin', password);
+  panel.hidden = true;
+  panel.innerHTML = '';
+  if (sessionStorage.getItem('tunachat_shop_order_done') === id) {
+    sessionStorage.removeItem('tunachat_shop_order_done');
+  }
+  renderBoard();
+}
+
+function adminHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer ' + (sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''),
+  };
+}
+
+function renderAdminOrders(data) {
+  const list = document.getElementById('admin-order-list');
+  const logout = document.getElementById('admin-logout');
+  if (logout) logout.hidden = false;
   if (!data.length) {
     list.innerHTML = '<p class="order-empty">아직 들어온 문의글이 없습니다.</p>';
     return;
@@ -216,8 +241,85 @@ async function loadAdminOrders(event) {
           : '<div><dt>이메일</dt><dd>' + escapeHtml(order.email) + '</dd></div>') +
         '<div><dt>입금자명</dt><dd>' + escapeHtml(order.depositor) + '</dd></div>' +
       '</dl>' +
+      '<button class="detail-cta detail-cta-ghost" type="button" data-delete="' + escapeHtml(order.id) + '">삭제</button>' +
     '</article>'
   )).join('');
+  list.querySelectorAll('[data-delete]').forEach((button) => {
+    button.addEventListener('click', () => deleteAdminOrder(button.dataset.delete));
+  });
+}
+
+async function fetchAdminOrders() {
+  const error = document.getElementById('admin-error');
+  const list = document.getElementById('admin-order-list');
+  const response = await fetch('/api/shop-admin/orders', {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: '{}',
+  });
+  const data = await readJson(response);
+  if (!response.ok) {
+    sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    const logout = document.getElementById('admin-logout');
+    if (logout) logout.hidden = true;
+    error.textContent = data.error || '문의글을 불러오지 못했습니다.';
+    list.innerHTML = '';
+    return;
+  }
+  error.textContent = '';
+  renderAdminOrders(Array.isArray(data) ? data : []);
+}
+
+async function loadAdminOrders(event) {
+  event.preventDefault();
+  const password = document.getElementById('admin-password').value;
+  const error = document.getElementById('admin-error');
+  const list = document.getElementById('admin-order-list');
+  error.textContent = '';
+  const response = await fetch('/api/shop-admin/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  const data = await readJson(response);
+  document.getElementById('admin-password').value = '';
+  if (!response.ok || !data.token) {
+    error.textContent = data.error || '문의글을 불러오지 못했습니다.';
+    list.innerHTML = '';
+    return;
+  }
+  sessionStorage.removeItem('tunachat_shop_admin');
+  sessionStorage.setItem(ADMIN_TOKEN_KEY, data.token);
+  await fetchAdminOrders();
+}
+
+async function deleteAdminOrder(id) {
+  if (!confirm('이 문의글과 개인정보를 삭제할까요?')) return;
+  const response = await fetch('/api/shop-admin/delete', {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: JSON.stringify({ id }),
+  });
+  const data = await readJson(response);
+  if (!response.ok) {
+    alert(data.error || '문의글을 삭제하지 못했습니다.');
+    return;
+  }
+  await fetchAdminOrders();
+}
+
+async function logoutAdmin() {
+  await fetch('/api/shop-admin/logout', {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: '{}',
+  });
+  sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  sessionStorage.removeItem('tunachat_shop_admin');
+  const logout = document.getElementById('admin-logout');
+  if (logout) logout.hidden = true;
+  const list = document.getElementById('admin-order-list');
+  if (list) list.innerHTML = '';
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -233,10 +335,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const adminForm = document.getElementById('admin-order-form');
   if (adminForm) {
     adminForm.addEventListener('submit', loadAdminOrders);
-    const saved = sessionStorage.getItem('tunachat_shop_admin');
-    if (saved) {
-      document.getElementById('admin-password').value = saved;
-      adminForm.requestSubmit();
-    }
+    const logout = document.getElementById('admin-logout');
+    if (logout) logout.addEventListener('click', logoutAdmin);
+    if (sessionStorage.getItem(ADMIN_TOKEN_KEY)) fetchAdminOrders();
   }
 });

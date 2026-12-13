@@ -569,6 +569,60 @@ a { color: inherit; }
 .order-transfer { margin-top: 8px; }
 .order-transfer h3 { font-size: 0.95rem; margin-bottom: 6px; }
 
+.shop-footer a { text-decoration: underline; text-underline-offset: 2px; }
+.shop-footer p + p { margin-top: 4px; }
+
+.privacy-box {
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.privacy-box h2 { font-size: 0.98rem; }
+.privacy-box p,
+.privacy-box li { font-size: 0.88rem; font-weight: 400; color: var(--ink); }
+.privacy-box ul { margin-left: 18px; }
+.privacy-box li + li { margin-top: 4px; }
+.privacy-box a { text-decoration: underline; text-underline-offset: 2px; }
+
+.order-form .privacy-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.order-form .privacy-consent input {
+  width: 18px;
+  min-height: 18px;
+  margin-top: 3px;
+  flex: 0 0 auto;
+}
+
+.privacy-notice {
+  background: #fff;
+  border-radius: 24px;
+  padding: 26px 28px;
+  margin-bottom: 28px;
+  display: grid;
+  gap: 22px;
+}
+
+.privacy-notice h2 { font-size: 1.05rem; margin-bottom: 8px; }
+.privacy-notice p,
+.privacy-notice li { font-size: 0.95rem; max-width: 46em; }
+.privacy-notice ul { margin-left: 18px; }
+.privacy-notice li + li { margin-top: 6px; }
+.privacy-notice a { text-decoration: underline; text-underline-offset: 2px; }
+.privacy-meta { color: var(--muted); font-size: 0.86rem; }
+
+.admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-order .detail-cta { margin-top: 12px; border: 0; cursor: pointer; }
+.order-secret-panel .detail-cta { margin-top: 8px; border: 0; cursor: pointer; }
+.shop-lead a { text-decoration: underline; text-underline-offset: 2px; }
+
 @media (max-width: 860px) {
   .shop-grid { grid-template-columns: 1fr; }
   .shop-tile-cover { height: 240px; }

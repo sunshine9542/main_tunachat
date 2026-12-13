@@ -6,24 +6,121 @@ import hmac
 import json
 import os
 import secrets
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+from cryptography.fernet import Fernet, InvalidToken
+
 ROOT = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("SHOP_ORDER_DIR", "/tmp/tunachat-shop-orders"))
 DATA_FILE = DATA_DIR / "orders.json"
+KEY_FILE = DATA_DIR / "order.key"
 ADMIN_PASSWORD = os.environ.get("SHOP_ADMIN_PASSWORD", "admin1234")
+NOTICE_VERSION = "2026-12-13"
+RETENTION_DAYS = 365
+PBKDF2_ROUNDS = 200_000
 PRODUCTS = {
     "writing": {"name": "힐링라이팅", "needsAddress": True},
     "drawing": {"name": "힐링드로잉", "needsAddress": True},
     "recording": {"name": "힐링레코딩", "needsAddress": False},
 }
+PERSONAL_FIELDS = ("name", "phone", "address", "email", "depositor")
+FAILED_ATTEMPTS = {}
+ADMIN_SESSIONS = {}
+SESSION_SECONDS = 30 * 60
+LOCK_WINDOW = 15 * 60
+LOCK_LIMIT = 5
 
 
-def hash_password(password, salt):
-    return hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
+def now_utc():
+    return datetime.now(timezone.utc)
+
+
+def ensure_private_dir():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    os.chmod(DATA_DIR, 0o700)
+
+
+def load_fernet():
+    ensure_private_dir()
+    env_key = os.environ.get("SHOP_ORDER_KEY", "").strip()
+    if env_key:
+        return Fernet(env_key.encode("utf-8"))
+    if not KEY_FILE.exists():
+        KEY_FILE.write_bytes(Fernet.generate_key())
+        os.chmod(KEY_FILE, 0o600)
+    os.chmod(KEY_FILE, 0o600)
+    return Fernet(KEY_FILE.read_bytes().strip())
+
+
+def encrypt_personal(payload):
+    raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    return load_fernet().encrypt(raw).decode("utf-8")
+
+
+def decrypt_personal(token):
+    try:
+        raw = load_fernet().decrypt(token.encode("utf-8"))
+    except (InvalidToken, ValueError, AttributeError):
+        return {field: "" for field in PERSONAL_FIELDS}
+    data = json.loads(raw.decode("utf-8"))
+    return {field: str(data.get(field, "")) for field in PERSONAL_FIELDS}
+
+
+def hash_password(password, salt, rounds=PBKDF2_ROUNDS):
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), rounds)
+    return digest.hex()
+
+
+def digest_matches(expected, actual):
+    expected_b = str(expected).encode("utf-8")
+    actual_b = str(actual).encode("utf-8")
+    if len(expected_b) != len(actual_b):
+        hmac.compare_digest(actual_b, actual_b)
+        return False
+    return hmac.compare_digest(expected_b, actual_b)
+
+
+def password_matches(order, password):
+    salt = order.get("salt", "")
+    expected = order.get("passwordHash", "")
+    if order.get("passwordAlgo") == "pbkdf2":
+        actual = hash_password(password, salt, int(order.get("passwordRounds") or PBKDF2_ROUNDS))
+    else:
+        actual = hashlib.sha256(f"{salt}:{password}".encode("utf-8")).hexdigest()
+    return digest_matches(expected, actual)
+
+
+def parse_time(value):
+    try:
+        parsed = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def migrate_order(order):
+    if order.get("secret"):
+        return order
+    personal = {field: str(order.get(field, "")) for field in PERSONAL_FIELDS}
+    migrated = {
+        "id": order.get("id") or ("o" + secrets.token_hex(8)),
+        "product": order.get("product", ""),
+        "productName": order.get("productName", ""),
+        "createdAt": order.get("createdAt") or now_utc().isoformat(),
+        "salt": order.get("salt", ""),
+        "passwordHash": order.get("passwordHash", ""),
+        "passwordAlgo": order.get("passwordAlgo", "sha256"),
+        "consentAt": order.get("consentAt", ""),
+        "noticeVersion": order.get("noticeVersion", ""),
+        "secret": encrypt_personal(personal),
+    }
+    return migrated
 
 
 def load_orders():
@@ -33,14 +130,35 @@ def load_orders():
         data = json.loads(DATA_FILE.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return []
-    return data if isinstance(data, list) else []
+    if not isinstance(data, list):
+        return []
+    cutoff = now_utc() - timedelta(days=RETENTION_DAYS)
+    kept = []
+    changed = False
+    for item in data:
+        if not isinstance(item, dict):
+            changed = True
+            continue
+        created = parse_time(item.get("createdAt"))
+        if created and created < cutoff:
+            changed = True
+            continue
+        migrated = migrate_order(item)
+        if migrated is not item and migrated != item:
+            changed = True
+        kept.append(migrated)
+    if changed or any("name" in item for item in data if isinstance(item, dict)):
+        save_orders(kept)
+    return kept
 
 
 def save_orders(orders):
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    ensure_private_dir()
     tmp = DATA_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(orders, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.chmod(tmp, 0o600)
     tmp.replace(DATA_FILE)
+    os.chmod(DATA_FILE, 0o600)
 
 
 def public_order(order):
@@ -51,18 +169,54 @@ def public_order(order):
     }
 
 
-def admin_order(order):
+def private_order(order):
+    personal = decrypt_personal(order.get("secret", ""))
     return {
         "id": order["id"],
-        "product": order["product"],
-        "productName": order["productName"],
-        "name": order["name"],
-        "phone": order["phone"],
-        "address": order.get("address", ""),
-        "email": order.get("email", ""),
-        "depositor": order["depositor"],
-        "createdAt": order["createdAt"],
+        "product": order.get("product", ""),
+        "productName": order.get("productName", ""),
+        "name": personal["name"],
+        "phone": personal["phone"],
+        "address": personal["address"],
+        "email": personal["email"],
+        "depositor": personal["depositor"],
+        "createdAt": order.get("createdAt", ""),
     }
+
+
+def client_key(handler, scope):
+    return scope + ":" + (handler.client_address[0] if handler.client_address else "unknown")
+
+
+def is_locked(key):
+    stamps = [stamp for stamp in FAILED_ATTEMPTS.get(key, []) if time.time() - stamp < LOCK_WINDOW]
+    FAILED_ATTEMPTS[key] = stamps
+    return len(stamps) >= LOCK_LIMIT
+
+
+def note_failure(key):
+    FAILED_ATTEMPTS.setdefault(key, []).append(time.time())
+
+
+def clear_failures(key):
+    FAILED_ATTEMPTS.pop(key, None)
+
+
+def issue_session():
+    token = secrets.token_urlsafe(32)
+    ADMIN_SESSIONS[token] = time.time() + SESSION_SECONDS
+    return token
+
+
+def session_valid(token):
+    expires = ADMIN_SESSIONS.get(token or "")
+    if not expires:
+        return False
+    if expires < time.time():
+        ADMIN_SESSIONS.pop(token, None)
+        return False
+    ADMIN_SESSIONS[token] = time.time() + SESSION_SECONDS
+    return True
 
 
 class ShopHandler(SimpleHTTPRequestHandler):
@@ -71,6 +225,9 @@ class ShopHandler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
         super().end_headers()
 
     def do_GET(self):
@@ -80,6 +237,9 @@ class ShopHandler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/api/"):
             self.send_json(404, {"error": "없는 요청입니다."})
+            return
+        if path.endswith("orders.json") or path.endswith("order.key"):
+            self.send_error(404)
             return
         super().do_GET()
 
@@ -104,12 +264,33 @@ class ShopHandler(SimpleHTTPRequestHandler):
         if path == "/api/shop-orders/view":
             self.view_order(body)
             return
+        if path == "/api/shop-orders/delete":
+            self.delete_own_order(body)
+            return
+        if path == "/api/shop-admin/login":
+            self.admin_login(body)
+            return
         if path == "/api/shop-admin/orders":
-            self.admin_orders(body)
+            self.admin_orders()
+            return
+        if path == "/api/shop-admin/delete":
+            self.admin_delete(body)
+            return
+        if path == "/api/shop-admin/logout":
+            self.admin_logout()
             return
         self.send_json(404, {"error": "없는 요청입니다."})
 
+    def bearer_token(self):
+        header = self.headers.get("Authorization", "")
+        if header.startswith("Bearer "):
+            return header[7:].strip()
+        return ""
+
     def create_order(self, body):
+        if body.get("consent") is not True:
+            self.send_json(400, {"error": "개인정보 수집·이용에 동의해야 주문을 남길 수 있습니다."})
+            return
         product = str(body.get("product", ""))
         info = PRODUCTS.get(product)
         name = str(body.get("name", "")).strip()
@@ -118,8 +299,8 @@ class ShopHandler(SimpleHTTPRequestHandler):
         email = str(body.get("email", "")).strip()
         depositor = str(body.get("depositor", "")).strip()
         password = str(body.get("password", ""))
-        if not info or not name or not phone or not depositor or len(password) < 4:
-            self.send_json(400, {"error": "주문 내용을 확인해 주세요."})
+        if not info or not name or not phone or not depositor or len(password) < 8:
+            self.send_json(400, {"error": "주문 내용을 확인해 주세요. 비밀번호는 8자 이상입니다."})
             return
         if info["needsAddress"] and not address:
             self.send_json(400, {"error": "받을 주소를 적어 주세요."})
@@ -127,19 +308,25 @@ class ShopHandler(SimpleHTTPRequestHandler):
         if not info["needsAddress"] and not email:
             self.send_json(400, {"error": "쿠폰을 받을 이메일을 적어 주세요."})
             return
-        salt = secrets.token_hex(8)
+        salt = secrets.token_hex(16)
         order = {
             "id": "o" + secrets.token_hex(8),
             "product": product,
             "productName": info["name"],
-            "name": name[:80],
-            "phone": phone[:40],
-            "address": address[:200] if info["needsAddress"] else "",
-            "email": email[:120] if not info["needsAddress"] else "",
-            "depositor": depositor[:80],
+            "createdAt": now_utc().isoformat(),
             "salt": salt,
             "passwordHash": hash_password(password, salt),
-            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "passwordAlgo": "pbkdf2",
+            "passwordRounds": PBKDF2_ROUNDS,
+            "consentAt": now_utc().isoformat(),
+            "noticeVersion": NOTICE_VERSION,
+            "secret": encrypt_personal({
+                "name": name[:80],
+                "phone": phone[:40],
+                "address": address[:200] if info["needsAddress"] else "",
+                "email": email[:120] if not info["needsAddress"] else "",
+                "depositor": depositor[:80],
+            }),
         }
         orders = load_orders()
         orders.insert(0, order)
@@ -149,23 +336,75 @@ class ShopHandler(SimpleHTTPRequestHandler):
     def view_order(self, body):
         order_id = str(body.get("id", ""))
         password = str(body.get("password", ""))
+        key = client_key(self, "view:" + order_id)
+        if is_locked(key):
+            self.send_json(429, {"error": "비밀번호 확인이 잠시 제한되었습니다. 15분 뒤 다시 시도해 주세요."})
+            return
         order = next((item for item in load_orders() if item.get("id") == order_id), None)
         if not order:
             self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
             return
-        expected = order.get("passwordHash", "")
-        actual = hash_password(password, order.get("salt", ""))
-        if not hmac.compare_digest(expected, actual):
+        if not password_matches(order, password):
+            note_failure(key)
             self.send_json(403, {"error": "비밀번호가 올바르지 않습니다."})
             return
-        self.send_json(200, admin_order(order))
+        clear_failures(key)
+        self.send_json(200, private_order(order))
 
-    def admin_orders(self, body):
+    def delete_own_order(self, body):
+        order_id = str(body.get("id", ""))
         password = str(body.get("password", ""))
-        if not hmac.compare_digest(password, ADMIN_PASSWORD):
+        key = client_key(self, "delete:" + order_id)
+        if is_locked(key):
+            self.send_json(429, {"error": "삭제 확인이 잠시 제한되었습니다. 15분 뒤 다시 시도해 주세요."})
+            return
+        orders = load_orders()
+        order = next((item for item in orders if item.get("id") == order_id), None)
+        if not order:
+            self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
+            return
+        if not password_matches(order, password):
+            note_failure(key)
             self.send_json(403, {"error": "비밀번호가 올바르지 않습니다."})
             return
-        self.send_json(200, [admin_order(order) for order in load_orders()])
+        clear_failures(key)
+        save_orders([item for item in orders if item.get("id") != order_id])
+        self.send_json(200, {"deleted": True})
+
+    def admin_login(self, body):
+        key = client_key(self, "admin")
+        if is_locked(key):
+            self.send_json(429, {"error": "로그인 시도가 잠시 제한되었습니다. 15분 뒤 다시 시도해 주세요."})
+            return
+        password = str(body.get("password", ""))
+        if not digest_matches(ADMIN_PASSWORD, password):
+            note_failure(key)
+            self.send_json(403, {"error": "비밀번호가 올바르지 않습니다."})
+            return
+        clear_failures(key)
+        self.send_json(200, {"token": issue_session()})
+
+    def admin_orders(self):
+        if not session_valid(self.bearer_token()):
+            self.send_json(401, {"error": "관리자 확인이 필요합니다."})
+            return
+        self.send_json(200, [private_order(order) for order in load_orders()])
+
+    def admin_delete(self, body):
+        if not session_valid(self.bearer_token()):
+            self.send_json(401, {"error": "관리자 확인이 필요합니다."})
+            return
+        order_id = str(body.get("id", ""))
+        orders = load_orders()
+        if not any(item.get("id") == order_id for item in orders):
+            self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
+            return
+        save_orders([item for item in orders if item.get("id") != order_id])
+        self.send_json(200, {"deleted": True})
+
+    def admin_logout(self):
+        ADMIN_SESSIONS.pop(self.bearer_token(), None)
+        self.send_json(200, {"loggedOut": True})
 
     def send_json(self, status, payload):
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -175,11 +414,9 @@ class ShopHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def log_message(self, format, *args):
-        super().log_message(format, *args)
-
 
 if __name__ == "__main__":
+    load_orders()
     port = int(os.environ.get("PORT", "8080"))
     server = ThreadingHTTPServer(("0.0.0.0", port), ShopHandler)
     print(f"shop server on {port}", flush=True)

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>주문 문의 · 떠나찾 관리</title>
   <link rel="icon" href="favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="shop.css?v=11">
+  <link rel="stylesheet" href="shop.css?v=12">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -23,7 +23,7 @@
     <section class="shop-hero order-hero">
       <p class="shop-kicker">ADMIN</p>
       <h1>들어온 문의글</h1>
-      <p class="shop-lead">관리자만 비밀글 내용을 볼 수 있습니다.</p>
+      <p class="shop-lead">관리자만 비밀글 내용을 볼 수 있습니다. 확인이 끝난 뒤에는 로그아웃해 주세요.</p>
     </section>
 
     <form id="admin-order-form" class="order-form">
@@ -31,7 +31,10 @@
         <input id="admin-password" type="password" required>
       </label>
       <p id="admin-error" class="order-error" role="alert"></p>
-      <button class="detail-cta" type="submit">문의글 보기</button>
+      <div class="admin-actions">
+        <button class="detail-cta" type="submit">문의글 보기</button>
+        <button class="detail-cta detail-cta-ghost" id="admin-logout" type="button" hidden>로그아웃</button>
+      </div>
     </form>
 
     <section id="admin-order-list" class="admin-order-list" aria-live="polite"></section>
@@ -39,7 +42,8 @@
 
   <footer class="shop-footer">
     <p>떠나찾 힐링시리즈 · 소리꼴라쥬</p>
+    <p><a href="shop-privacy.html">주문 개인정보 안내</a></p>
   </footer>
-  <script src="shop-order.js?v=2"></script>
+  <script src="shop-order.js?v=3"></script>
 </body>
 </html>
