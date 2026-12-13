@@ -14,18 +14,8 @@
         history.replaceState(null, '', p);
       }
     } catch (e) {}
-    try {
-      var log = JSON.parse(localStorage.getItem('contique_access_log') || 'null');
-      var acc = JSON.parse(localStorage.getItem('contique_user_account') || 'null');
-      var d = new Date();
-      var today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-      var seen = Array.isArray(log) && log.some(function (x) { return x && x.date === today; });
-      var nick = acc && String(acc.nickname || acc.id || '').trim();
-      if (seen && nick) document.documentElement.classList.add('skip-front-door');
-    } catch (e) {}
   })();
   </script>
-  <style>html.skip-front-door #splash-overlay{display:none!important}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>떠나찾 - 나를 찾아 떠나는 힐링 레코딩</title>
   <link rel="icon" href="favicon.ico?v=7" sizes="any">
@@ -1783,6 +1773,6 @@
 
   <div id="share-file-hint-toast" class="share-file-hint-toast" aria-live="polite"></div>
 
-  <script src="app.js?v=86"></script>
+  <script src="app.js?v=87"></script>
 </body>
 </html>

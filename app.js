@@ -1987,6 +1987,18 @@ function autoLeaveSplash() {
   showAuthOverlay();
 }
 
+function leaveFrontDoorAfterShow(firstAppVisitToday, accountNickname) {
+  if (firstAppVisitToday) {
+    autoLeaveSplash();
+  } else if (!accountNickname) {
+    hideSplashOverlay();
+    showAuthOverlay();
+  } else {
+    hideSplashOverlay();
+    ensureReturningSession();
+  }
+}
+
 // 하단 네비 클릭
 document.querySelectorAll('.nav-item').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -9117,18 +9129,15 @@ document.addEventListener('DOMContentLoaded', () => {
     e.target.value = '';
   });
 
-  // 당일 첫 접속만 대문 1초 후 인사. 같은 날 다시 들어오면 목적 페이지로 바로 간다.
+  // 접속할 때마다 대문을 약 2초 보여 준 뒤, 이후 화면은 기존 규칙을 따른다.
   initSplashSkipCheckbox();
   if (firstAppVisitToday) {
     playSignalOnSplash();
-    frontDoorTimer = setTimeout(autoLeaveSplash, 1000);
-  } else if (!accountNickname) {
-    hideSplashOverlay();
-    showAuthOverlay();
-  } else {
-    hideSplashOverlay();
-    ensureReturningSession();
   }
+  frontDoorTimer = setTimeout(function () {
+    frontDoorTimer = null;
+    leaveFrontDoorAfterShow(firstAppVisitToday, accountNickname);
+  }, 2000);
 
   // 맨 위로 가기 버튼
   const appEl = document.getElementById('app');
