@@ -5,10 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>비밀글 주문 · 떠나찾 상점</title>
   <link rel="icon" href="favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="shop.css?v=17">
+  <link rel="stylesheet" href="shop.css?v=19">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="logo" href="/"><img src="/assets/img/brand/logo.png" alt="소리꼴라쥬 플레이오"></a>
+      <nav class="site-nav" aria-label="주 메뉴">
+        <a href="/">홈</a>
+        <a href="/about-us-2/">ABOUT US</a>
+        <a href="/podcast/">팟캐스트잡지</a>
+        <div class="nav-drop">
+          <button type="button" aria-haspopup="true">배리어프리 콘텐츠</button>
+          <div class="sub">
+            <a href="/barrier-free/">모아보기</a>
+            <a href="/barrier-free/webtoon/">배리어프리 웹툰</a>
+            <a href="/barrier-free/video/">배리어프리 영상</a>
+            <a href="/barrier-free/performance/">배리어프리 공연</a>
+            <a href="/barrier-free/sido/">격월간 [시도]</a>
+          </div>
+        </div>
+        <div class="nav-drop">
+          <button type="button">떠나찾</button>
+          <div class="sub">
+            <a href="https://www.tunachat.net/" target="_blank" rel="noopener noreferrer">떠나찾앱 바로가기</a>
+            <a href="/tunachat-intro/">떠나찾 소개</a>
+            <a href="/tunachat-coupon/" class="active">떠나찾 상점</a>
+          </div>
+        </div>
+        <a href="/contact-us/">CONTACT US</a>
+        <a class="btn-app" href="https://www.tunachat.net/" target="_blank" rel="noopener noreferrer">떠나찾앱</a>
+      </nav>
+    </div>
+  </header>
   <header class="shop-header">
     <div class="shop-header-inner">
       <a class="shop-brand" href="shop.html">
@@ -132,5 +162,6 @@
     <p><a href="shop-privacy.html">주문 개인정보 안내</a></p>
   </footer>
   <script src="shop-order.js?v=10"></script>
+  <script src="shop-nav.js"></script>
 </body>
 </html>
