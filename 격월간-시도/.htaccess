@@ -1,0 +1,2 @@
+RewriteEngine On
+RewriteRule ^(?:index\.html)?$ /barrier-free/webtoon/ [R=301,L]
