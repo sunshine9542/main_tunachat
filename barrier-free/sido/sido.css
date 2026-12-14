@@ -1,0 +1,21 @@
+.episode-list {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.episode img {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #fff;
+}
+
+.listen-pair {
+  width: min(320px, 100%);
+}
+
+.listen .listen-cover {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #fff;
+}
