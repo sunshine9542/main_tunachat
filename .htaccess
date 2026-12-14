@@ -1,0 +1,10 @@
+RewriteEngine On
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^api/shop-orders/?$ shop-api.php?route=orders [L,QSA]
+RewriteRule ^api/shop-orders/view/?$ shop-api.php?route=view [L,QSA]
+RewriteRule ^api/shop-orders/delete/?$ shop-api.php?route=delete [L,QSA]
+RewriteRule ^api/shop-admin/login/?$ shop-api.php?route=admin-login [L,QSA]
+RewriteRule ^api/shop-admin/orders/?$ shop-api.php?route=admin-orders [L,QSA]
+RewriteRule ^api/shop-admin/delete/?$ shop-api.php?route=admin-delete [L,QSA]
+RewriteRule ^api/shop-admin/logout/?$ shop-api.php?route=admin-logout [L,QSA]
