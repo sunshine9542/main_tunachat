@@ -15,6 +15,8 @@ function shopApi(path) {
     '/api/shop-admin/orders': 'admin-orders',
     '/api/shop-admin/delete': 'admin-delete',
     '/api/shop-admin/logout': 'admin-logout',
+    '/api/shop-admin/cash-issued': 'admin-cash-issued',
+    '/api/shop-admin/payment': 'admin-payment',
   };
   const base = location.pathname.replace(/[^/]*$/, '');
   return base + 'shop-api.php?route=' + encodeURIComponent(routes[path] || '');
@@ -211,7 +213,7 @@ async function renderBoard() {
     const data = await readJson(response);
     orders = Array.isArray(data) ? data : [];
   } catch (e) {
-    list.innerHTML = '<p class="order-empty">주문 게시판을 불러오지 못했습니다.</p>';
+    list.innerHTML = '<p class="order-empty">주문현황을 불러오지 못했습니다.</p>';
     return;
   }
   const doneId = new URLSearchParams(location.search).get('done') || sessionStorage.getItem('tunachat_shop_order_done');
@@ -222,17 +224,17 @@ async function renderBoard() {
     const status = sessionStorage.getItem('tunachat_shop_notice_status') || 'pending';
     if (notice) {
       if (status === 'sent') notice.textContent = '주문 안내를 이메일로 보냈습니다.';
-      else if (status === 'not_sent') notice.textContent = '주문은 저장되었지만 안내 메일은 보내지 못했습니다.';
-      else notice.textContent = '주문 안내 메일은 아직 보내지 않았습니다. 송금 안내는 주문 화면에서 확인할 수 있습니다.';
+      else if (status === 'not_sent') notice.textContent = '주문은 저장되었지만 안내 메일은 보내지 못했습니다. 계좌 안내는 메일로 보내 드립니다. 메일이 오지 않으면 soricollage@naver.com으로 알려 주세요.';
+      else notice.textContent = '주문 안내 메일은 아직 보내지 않았습니다. 계좌는 안내 메일로 보내 드립니다.';
     }
   }
   if (!orders.length) {
-    list.innerHTML = '<p class="order-empty">아직 남긴 비밀글이 없습니다.</p>';
+    list.innerHTML = '<p class="order-empty">아직 남긴 주문이 없습니다.</p>';
     return;
   }
   list.innerHTML = orders.map((order) => (
     '<button type="button" class="order-row" data-id="' + escapeHtml(order.id) + '">' +
-      '<span class="order-lock">비밀글</span>' +
+      '<span class="order-lock">주문</span>' +
       '<span class="order-row-title">' + escapeHtml(order.productName) + ' 주문</span>' +
       '<span class="order-row-date">' + formatDate(order.createdAt) + '</span>' +
     '</button>'
@@ -240,6 +242,10 @@ async function renderBoard() {
   list.querySelectorAll('.order-row').forEach((button) => {
     button.addEventListener('click', () => openSecretOrder(button.dataset.id));
   });
+}
+
+function customerNoticeText(text) {
+  return String(text).split(/\r\n|\n|\r/).filter((line) => !/^(은행|계좌번호|예금주):/.test(line.trim())).join('\n');
 }
 
 function noticeStatusLabel(status) {
@@ -265,7 +271,7 @@ function cashReceiptDetailRows(order, escaped) {
 }
 
 function detailHtml(order) {
-  return '<h2>비밀글</h2>' +
+  return '<h2>주문내용</h2>' +
     '<dl class="order-secret-meta">' +
       '<div><dt>상품</dt><dd></dd></div>' +
       '<div><dt>이름</dt><dd></dd></div>' +
@@ -279,11 +285,11 @@ function detailHtml(order) {
     (order.noticeText ? '<p class="order-notice-text"></p>' : '') +
     '<div class="order-transfer">' +
       '<h3>송금 안내</h3>' +
-      '<p>주문 화면에 안내된 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>' +
+      '<p>안내 메일에 적힌 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>' +
     '</div>' +
     '<div class="shop-contact">' +
       '<p>주문 안내는 admin@playio.net에서 자동으로 보냅니다.</p>' +
-      '<p>이 메일은 발신 전용입니다. 문의는 사이트 비밀글문의에 남기거나 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a>으로 보내 주세요.</p>' +
+      '<p>해당 메일은 발신 전용입니다. 문의는 주문현황에 남기거나 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a>으로 보내 주세요.</p>' +
     '</div>' +
     '<button class="detail-cta detail-cta-ghost" id="order-delete" type="button">이 주문 삭제</button>';
 }
@@ -305,13 +311,13 @@ function fillDetail(panel, order) {
   if (cashNumber) cashNumber.textContent = order.cashReceiptNumber || '';
   if (order.noticeStatus) values[index++].textContent = noticeStatusLabel(order.noticeStatus);
   const notice = panel.querySelector('.order-notice-text');
-  if (notice) notice.textContent = order.noticeText || '';
+  if (notice) notice.textContent = customerNoticeText(order.noticeText || '');
 }
 
 async function openSecretOrder(id) {
   const panel = document.getElementById('order-secret-panel');
   if (!panel) return;
-  const password = prompt('비밀글 비밀번호를 입력해 주세요.');
+  const password = prompt('주문 비밀번호를 입력해 주세요.');
   if (password == null) return;
   const response = await fetch(shopApi('/api/shop-orders/view'), {
     method: 'POST',
@@ -320,7 +326,7 @@ async function openSecretOrder(id) {
   });
   const data = await readJson(response);
   if (!response.ok) {
-    alert(data.error || '비밀글을 열 수 없습니다.');
+    alert(data.error || '주문내용을 열 수 없습니다.');
     return;
   }
   panel.hidden = false;
@@ -361,12 +367,153 @@ function adminHeaders() {
   };
 }
 
+let adminOrdersCache = [];
+
+function cashReceiptRequests(data) {
+  return data.filter((order) => order.cashReceiptRequested);
+}
+
+function csvCell(value) {
+  const text = String(value == null ? '' : value);
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function cashReceiptStatus(order) {
+  if (order.cashReceiptIssued) return '발급 완료';
+  if (!order.paymentConfirmed) return '입금 확인 전';
+  return '발급 전';
+}
+
+function downloadCashReceiptFile(rows, filename) {
+  const lines = [
+    ['주문일', '상품', '이름', '입금자명', '연락처', '이메일', '용도', '발급 번호', '입금 상태', '발급 상태'].map(csvCell).join(','),
+  ];
+  rows.forEach((order) => {
+    lines.push([
+      formatDate(order.createdAt),
+      order.productName || '',
+      order.name || '',
+      order.depositor || '',
+      order.phone || '',
+      order.email || '',
+      order.cashReceiptPurpose || '',
+      order.cashReceiptNumber || '',
+      order.paymentConfirmed ? '입금 확인' : '입금 확인 전',
+      cashReceiptStatus(order),
+    ].map(csvCell).join(','));
+  });
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function downloadCashReceipts() {
+  downloadCashReceiptFile(cashReceiptRequests(adminOrdersCache), '현금영수증-요청.csv');
+}
+
+function downloadCashReceiptsToIssue() {
+  const rows = cashReceiptRequests(adminOrdersCache).filter((order) => order.paymentConfirmed && !order.cashReceiptIssued);
+  downloadCashReceiptFile(rows, '현금영수증-발급할-목록.csv');
+}
+
+function renderCashReceipts(data) {
+  const box = document.getElementById('admin-cash-receipts');
+  const list = document.getElementById('admin-cash-list');
+  if (!box || !list) return;
+  box.hidden = false;
+  const rows = cashReceiptRequests(data);
+  if (!rows.length) {
+    list.innerHTML = '<p class="order-empty">현금영수증을 요청한 주문이 없습니다.</p>';
+    return;
+  }
+  list.innerHTML = '<div class="admin-cash-table-wrap"><table class="admin-cash-table"><thead><tr>' +
+    '<th>주문일</th><th>상품</th><th>이름</th><th>입금자명</th><th>연락처</th><th>이메일</th><th>용도</th><th>발급 번호</th><th>입금</th><th>상태</th><th>표시</th>' +
+    '</tr></thead><tbody>' +
+    rows.map((order) => (
+      '<tr>' +
+        '<td>' + escapeHtml(formatDate(order.createdAt)) + '</td>' +
+        '<td>' + escapeHtml(order.productName || '') + '</td>' +
+        '<td>' + escapeHtml(order.name || '') + '</td>' +
+        '<td>' + escapeHtml(order.depositor || '') + '</td>' +
+        '<td>' + escapeHtml(order.phone || '') + '</td>' +
+        '<td>' + escapeHtml(order.email || '') + '</td>' +
+        '<td>' + escapeHtml(order.cashReceiptPurpose || '') + '</td>' +
+        '<td>' + escapeHtml(order.cashReceiptNumber || '') + '</td>' +
+        '<td>' + (order.paymentConfirmed ? '입금 확인' : '입금 확인 전') + '</td>' +
+        '<td class="admin-cash-status">' + escapeHtml(cashReceiptStatus(order)) + '</td>' +
+        '<td>' +
+          '<button class="detail-cta detail-cta-ghost" type="button" data-payment="' + escapeHtml(order.id) + '" data-confirmed="' + (order.paymentConfirmed ? '1' : '0') + '">' +
+            (order.paymentConfirmed ? '입금 확인 되돌리기' : '입금 확인') +
+          '</button>' +
+          (order.paymentConfirmed || order.cashReceiptIssued
+            ? ' <button class="detail-cta detail-cta-ghost" type="button" data-cash-issued="' + escapeHtml(order.id) + '" data-issued="' + (order.cashReceiptIssued ? '1' : '0') + '">' +
+              (order.cashReceiptIssued ? '발급 전으로 되돌리기' : '발급 완료로 표시') +
+              '</button>'
+            : '') +
+        '</td>' +
+      '</tr>'
+    )).join('') +
+    '</tbody></table></div>';
+  list.querySelectorAll('[data-cash-issued]').forEach((button) => {
+    button.addEventListener('click', () => markCashReceiptIssued(button.dataset.cashIssued, button.dataset.issued !== '1'));
+  });
+  list.querySelectorAll('[data-payment]').forEach((button) => {
+    button.addEventListener('click', () => markPaymentConfirmed(button.dataset.payment, button.dataset.confirmed !== '1'));
+  });
+}
+
+async function markPaymentConfirmed(id, confirmed) {
+  const response = await fetch(shopApi('/api/shop-admin/payment'), {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: JSON.stringify({ id, confirmed }),
+  });
+  const data = await readJson(response);
+  if (!response.ok) {
+    alert(data.error || '입금 확인 상태를 바꾸지 못했습니다.');
+    return;
+  }
+  await fetchAdminOrders();
+}
+
+async function markCashReceiptIssued(id, issued) {
+  const response = await fetch(shopApi('/api/shop-admin/cash-issued'), {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: JSON.stringify({ id, issued }),
+  });
+  const data = await readJson(response);
+  if (!response.ok) {
+    alert(data.error || '발급 상태를 바꾸지 못했습니다.');
+    return;
+  }
+  await fetchAdminOrders();
+}
+
 function renderAdminOrders(data) {
   const list = document.getElementById('admin-order-list');
   const logout = document.getElementById('admin-logout');
   if (logout) logout.hidden = false;
+  adminOrdersCache = data;
+  renderCashReceipts(data);
+  const download = document.getElementById('admin-cash-download');
+  if (download && !download.dataset.bound) {
+    download.dataset.bound = '1';
+    download.addEventListener('click', downloadCashReceipts);
+  }
+  const issueDownload = document.getElementById('admin-cash-issue-download');
+  if (issueDownload && !issueDownload.dataset.bound) {
+    issueDownload.dataset.bound = '1';
+    issueDownload.addEventListener('click', downloadCashReceiptsToIssue);
+  }
   if (!data.length) {
-    list.innerHTML = '<p class="order-empty">아직 들어온 문의글이 없습니다.</p>';
+    list.innerHTML = '<p class="order-empty">아직 들어온 주문이 없습니다.</p>';
     return;
   }
   list.innerHTML = data.map((order) => (
@@ -379,15 +526,22 @@ function renderAdminOrders(data) {
         (order.address ? '<div><dt>주소</dt><dd>' + escapeHtml(order.address) + '</dd></div>' : '') +
         '<div><dt>이메일</dt><dd>' + escapeHtml(order.email || '') + '</dd></div>' +
         '<div><dt>입금자명</dt><dd>' + escapeHtml(order.depositor) + '</dd></div>' +
+        '<div><dt>입금</dt><dd>' + (order.paymentConfirmed ? '입금 확인' : '입금 확인 전') + '</dd></div>' +
         cashReceiptDetailRows(order, true) +
         (order.noticeStatus ? '<div><dt>안내</dt><dd>' + escapeHtml(noticeStatusLabel(order.noticeStatus)) + '</dd></div>' : '') +
       '</dl>' +
       (order.noticeText ? '<p class="order-notice-text">' + escapeHtml(order.noticeText) + '</p>' : '') +
+      '<button class="detail-cta detail-cta-ghost" type="button" data-payment="' + escapeHtml(order.id) + '" data-confirmed="' + (order.paymentConfirmed ? '1' : '0') + '">' +
+        (order.paymentConfirmed ? '입금 확인 되돌리기' : '입금 확인') +
+      '</button> ' +
       '<button class="detail-cta detail-cta-ghost" type="button" data-delete="' + escapeHtml(order.id) + '">삭제</button>' +
     '</article>'
   )).join('');
   list.querySelectorAll('[data-delete]').forEach((button) => {
     button.addEventListener('click', () => deleteAdminOrder(button.dataset.delete));
+  });
+  list.querySelectorAll('[data-payment]').forEach((button) => {
+    button.addEventListener('click', () => markPaymentConfirmed(button.dataset.payment, button.dataset.confirmed !== '1'));
   });
 }
 
@@ -409,8 +563,10 @@ async function fetchAdminOrders() {
     sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     const logout = document.getElementById('admin-logout');
     if (logout) logout.hidden = true;
-    error.textContent = data.error || '문의글을 불러오지 못했습니다.';
+    error.textContent = data.error || '주문내용을 불러오지 못했습니다.';
     list.innerHTML = '';
+    const cashBox = document.getElementById('admin-cash-receipts');
+    if (cashBox) cashBox.hidden = true;
     return;
   }
   error.textContent = '';
@@ -431,7 +587,7 @@ async function loadAdminOrders(event) {
   const data = await readJson(response);
   document.getElementById('admin-password').value = '';
   if (!response.ok || !data.token) {
-    error.textContent = data.error || '문의글을 불러오지 못했습니다.';
+    error.textContent = data.error || '주문내용을 불러오지 못했습니다.';
     list.innerHTML = '';
     return;
   }
@@ -441,7 +597,7 @@ async function loadAdminOrders(event) {
 }
 
 async function deleteAdminOrder(id) {
-  if (!confirm('이 문의글과 개인정보를 삭제할까요?')) return;
+  if (!confirm('이 주문과 개인정보를 삭제할까요?')) return;
   const response = await fetch(shopApi('/api/shop-admin/delete'), {
     method: 'POST',
     headers: adminHeaders(),
@@ -449,7 +605,7 @@ async function deleteAdminOrder(id) {
   });
   const data = await readJson(response);
   if (!response.ok) {
-    alert(data.error || '문의글을 삭제하지 못했습니다.');
+    alert(data.error || '주문을 삭제하지 못했습니다.');
     return;
   }
   await fetchAdminOrders();
@@ -468,6 +624,11 @@ async function logoutAdmin() {
   if (logout) logout.hidden = true;
   const list = document.getElementById('admin-order-list');
   if (list) list.innerHTML = '';
+  const cashBox = document.getElementById('admin-cash-receipts');
+  const cashList = document.getElementById('admin-cash-list');
+  if (cashBox) cashBox.hidden = true;
+  if (cashList) cashList.innerHTML = '';
+  adminOrdersCache = [];
 }
 
 document.addEventListener('DOMContentLoaded', () => {

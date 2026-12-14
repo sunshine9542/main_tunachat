@@ -5,7 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>주문 개인정보 안내 · 떠나찾 상점</title>
   <link rel="icon" href="favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="shop.css?v=19">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="preload" href="shop.css?v=23" as="style">
+  <link rel="stylesheet" href="shop.css?v=23">
+  <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-8Heavy.woff" as="font" type="font/woff" crossorigin>
+  <style>
+    .site-header { position: sticky; top: 0; z-index: 100; background: #fff; border-bottom: 1px solid #e7e9ec; font-family: "S-CoreDream", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif; color: #444; }
+    .site-header .header-inner { max-width: 1140px; margin: 0 auto; padding: 0 16px; min-height: 64px; display: flex; align-items: center; gap: 20px; }
+    .site-header .logo img { height: 44px; width: auto; display: block; }
+    .site-nav { flex: 1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 14px; }
+    .site-nav > a, .site-nav .nav-drop > button { color: #6a6a6a; text-decoration: none; padding: 8px 4px; border: 0; background: none; font: inherit; font-weight: 800; }
+    .nav-drop { position: relative; }
+    .nav-drop .sub { display: none; position: absolute; }
+    .site-header .site-nav > a.btn-app { color: #6f2b90; font-weight: 800; text-decoration: none; white-space: nowrap; }
+  </style>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -31,7 +44,7 @@
           <div class="sub">
             <a href="https://www.tunachat.net/" target="_blank" rel="noopener noreferrer">떠나찾앱 바로가기</a>
             <a href="/tunachat-intro/">떠나찾 소개</a>
-            <a href="/tunachat-coupon/" class="active">떠나찾 상점</a>
+            <a href="shop.html" class="active">떠나찾 상점</a>
           </div>
         </div>
         <a href="/contact-us/">CONTACT US</a>
@@ -39,21 +52,12 @@
       </nav>
     </div>
   </header>
-  <header class="shop-header">
-    <div class="shop-header-inner">
-      <a class="shop-brand" href="shop.html">
-        <img src="favicon.png?v=2" alt="">
-        <span>떠나찾 상점</span>
-      </a>
-      <a class="shop-back" href="shop-order.html">주문</a>
-    </div>
-  </header>
 
   <main class="shop-main">
     <section class="shop-hero order-hero">
       <p class="shop-kicker">PRIVACY</p>
       <h1>주문 개인정보 안내</h1>
-      <p class="shop-lead">비밀글 주문을 남기면 주문 처리에 필요한 개인정보를 수집합니다. 아래 내용을 확인한 뒤 동의해 주세요.</p>
+      <p class="shop-lead">주문을 남기면 주문 처리에 필요한 개인정보를 수집합니다. 아래 내용을 확인한 뒤 동의해 주세요.</p>
     </section>
 
     <article class="privacy-notice">
@@ -62,7 +66,7 @@
       <section>
         <h2>수집하는 항목</h2>
         <ul>
-          <li>공통: 이름, 연락처(전화번호), 이메일, 입금자명, 비밀글 확인용 비밀번호</li>
+          <li>공통: 이름, 연락처(전화번호), 이메일, 입금자명, 주문 확인용 비밀번호</li>
           <li>힐링라이팅, 힐링드로잉: 받을 주소</li>
           <li>이메일은 주문 안내에 사용합니다. 힐링레코딩은 같은 이메일로 쿠폰도 보냅니다.</li>
           <li>현금영수증 요청은 선택 사항입니다. 요청한 경우에만 용도(소득공제용 또는 지출증빙용)와 발급에 필요한 번호를 수집합니다.</li>
@@ -92,28 +96,28 @@
       <section>
         <h2>제3자 제공</h2>
         <p>수집한 정보는 제3자에게 판매하거나 다른 목적으로 제공하지 않습니다. 라이팅과 드로잉은 배송을 위해 이름, 연락처, 주소가 택배 발송에 사용될 수 있습니다.</p>
-        <p>메일로 보낸 문의는 soricollage@naver.com으로 받습니다. 사이트 비밀글문의에 적은 내용은 상점 서버에 저장됩니다. 그 문의에 적은 개인정보는 문의 응대와 정정·삭제 요청 처리에만 사용합니다.</p>
+        <p>메일로 보낸 문의는 soricollage@naver.com으로 받습니다. 주문현황에 적은 내용은 상점 서버에 저장됩니다. 그 문의에 적은 개인정보는 문의 응대와 정정·삭제 요청 처리에만 사용합니다.</p>
       </section>
 
       <section>
         <h2>동의 거부</h2>
-        <p>개인정보 수집·이용에 동의하지 않을 수 있습니다. 동의하지 않으면 비밀글 주문을 남길 수 없습니다. 현금영수증 요청은 선택 사항이며, 요청하지 않아도 주문할 수 있습니다.</p>
+        <p>개인정보 수집·이용에 동의하지 않을 수 있습니다. 동의하지 않으면 주문을 남길 수 없습니다. 현금영수증 요청은 선택 사항이며, 요청하지 않아도 주문할 수 있습니다.</p>
       </section>
 
       <section>
         <h2>열람·정정·삭제</h2>
-        <p>주문 게시판에서 비밀글을 열고 내용을 확인할 수 있습니다. 같은 화면에서 비밀번호를 확인한 뒤 해당 주문을 삭제할 수 있습니다. 정정이나 그 밖의 요청은 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a> 또는 사이트 비밀글문의로 보내 주세요.</p>
-        <p>메일이나 비밀글문의로 주소, 연락처, 이름 같은 정보를 보내면 그 내용도 개인정보 수집에 해당합니다. 주문에 쓰는 주소와 연락처는 상점의 비밀글 주문으로 남겨 주세요.</p>
+        <p>주문현황에서 주문내용을 확인할 수 있습니다. 같은 화면에서 비밀번호를 확인한 뒤 해당 주문을 삭제할 수 있습니다. 정정이나 그 밖의 요청은 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a> 또는 주문현황으로 보내 주세요.</p>
+        <p>메일이나 주문현황으로 주소, 연락처, 이름 같은 정보를 보내면 그 내용도 개인정보 수집에 해당합니다. 주문에 쓰는 주소와 연락처는 상점의 주문하기로 남겨 주세요.</p>
       </section>
 
       <section>
         <h2>안전성 확보 조치</h2>
         <ul>
           <li>이름, 연락처, 주소, 이메일, 입금자명, 현금영수증 발급 번호와 사업자등록번호는 암호화해 저장합니다.</li>
-          <li>현금영수증 번호는 게시판 목록에 표시하지 않습니다. 비밀글을 연 작성자와 관리자만 요청 내용을 볼 수 있습니다.</li>
+          <li>현금영수증 번호는 주문현황 목록에 표시하지 않습니다. 주문내용을 연 작성자와 관리자만 요청 내용을 볼 수 있습니다.</li>
           <li>저장 파일은 서버에서만 읽고 쓸 수 있게 권한을 제한합니다.</li>
-          <li>게시판 목록에는 상품명과 날짜만 보이고, 개인정보는 표시하지 않습니다.</li>
-          <li>비밀글 내용은 비밀번호가 맞을 때만 열립니다.</li>
+          <li>주문현황 목록에는 상품명과 날짜만 보이고, 개인정보는 표시하지 않습니다.</li>
+          <li>주문내용은 비밀번호가 맞을 때만 열립니다.</li>
           <li>관리자 화면은 관리자 확인 후에만 주문 내용을 보여 줍니다. 확인이 끝나면 로그아웃해 화면의 주문 내용을 지웁니다.</li>
           <li>서버 프로그램과 저장 파일은 웹으로 내려받을 수 없게 막습니다.</li>
           <li>비밀번호를 여러 번 틀리면 확인을 잠시 제한합니다.</li>
@@ -123,7 +127,7 @@
 
       <section>
         <h2>문의</h2>
-        <p>개인정보 처리에 관한 문의나 불만은 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a> 또는 사이트 비밀글문의로 보내 주세요.</p>
+        <p>개인정보 처리에 관한 문의나 불만은 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a> 또는 주문현황으로 보내 주세요.</p>
       </section>
     </article>
   </main>

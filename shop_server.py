@@ -126,8 +126,8 @@ def guidance_text(product, product_name):
         "입금자명은 주문에 적은 이름과 같게 보내 주세요.\n\n"
         + timing
         + "\n\n"
-        + "이 메일은 발신 전용입니다.\n"
-        + "문의는 사이트 비밀글문의에 남기거나 soricollage@naver.com으로 보내 주세요."
+        + "해당 메일은 발신 전용입니다.\n"
+        + "문의는 주문현황에 남기거나 soricollage@naver.com으로 보내 주세요."
     )
 
 
@@ -301,6 +301,16 @@ def cash_receipt_view(personal):
     }
 
 
+def notice_text_for_customer(text):
+    kept = []
+    for line in str(text).splitlines():
+        stripped = line.strip()
+        if stripped.startswith("은행:") or stripped.startswith("계좌번호:") or stripped.startswith("예금주:"):
+            continue
+        kept.append(line)
+    return "\n".join(kept)
+
+
 def private_order(order):
     personal = decrypt_personal(order.get("secret", ""))
     result = {
@@ -315,6 +325,8 @@ def private_order(order):
         "createdAt": order.get("createdAt", ""),
         "noticeStatus": order.get("noticeStatus", ""),
         "noticeText": personal.get("noticeText", ""),
+        "cashReceiptIssued": bool(order.get("cashReceiptIssued")),
+        "paymentConfirmed": bool(order.get("paymentConfirmed")),
     }
     result.update(cash_receipt_view(personal))
     return result
@@ -484,6 +496,12 @@ class ShopHandler(SimpleHTTPRequestHandler):
         if path == "/api/shop-admin/logout":
             self.admin_logout()
             return
+        if path == "/api/shop-admin/cash-issued":
+            self.admin_cash_issued(body)
+            return
+        if path == "/api/shop-admin/payment":
+            self.admin_payment(body)
+            return
         self.send_json(404, {"error": "없는 요청입니다."})
 
     def bearer_token(self):
@@ -569,14 +587,16 @@ class ShopHandler(SimpleHTTPRequestHandler):
             return
         order = next((item for item in load_orders() if item.get("id") == order_id), None)
         if not order:
-            self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
+            self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
             return
         if not password_matches(order, password):
             note_failure(key)
             self.send_json(403, {"error": "비밀번호가 올바르지 않습니다."})
             return
         clear_failures(key)
-        self.send_json(200, private_order(order))
+        view = private_order(order)
+        view["noticeText"] = notice_text_for_customer(view.get("noticeText", ""))
+        self.send_json(200, view)
 
     def delete_own_order(self, body):
         with ORDER_LOCK:
@@ -592,7 +612,7 @@ class ShopHandler(SimpleHTTPRequestHandler):
         orders = _load_orders()
         order = next((item for item in orders if item.get("id") == order_id), None)
         if not order:
-            self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
+            self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
             return
         if not password_matches(order, password):
             note_failure(key)
@@ -629,10 +649,56 @@ class ShopHandler(SimpleHTTPRequestHandler):
         with ORDER_LOCK:
             orders = _load_orders()
             if not any(item.get("id") == order_id for item in orders):
-                self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
+                self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
                 return
             _save_orders([item for item in orders if item.get("id") != order_id])
         self.send_json(200, {"deleted": True})
+
+    def admin_cash_issued(self, body):
+        if not session_valid(self.bearer_token()):
+            self.send_json(401, {"error": "관리자 확인이 필요합니다."})
+            return
+        order_id = str(body.get("id", ""))
+        issued = body.get("issued") is True
+        with ORDER_LOCK:
+            orders = _load_orders()
+            found = False
+            for item in orders:
+                if item.get("id") == order_id:
+                    if issued and not item.get("paymentConfirmed"):
+                        self.send_json(409, {"error": "입금이 확인된 주문만 현금영수증을 발급한 것으로 표시할 수 있습니다."})
+                        return
+                    item["cashReceiptIssued"] = issued
+                    found = True
+                    break
+            if not found:
+                self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
+                return
+            _save_orders(orders)
+        self.send_json(200, {"id": order_id, "cashReceiptIssued": issued})
+
+    def admin_payment(self, body):
+        if not session_valid(self.bearer_token()):
+            self.send_json(401, {"error": "관리자 확인이 필요합니다."})
+            return
+        order_id = str(body.get("id", ""))
+        confirmed = body.get("confirmed") is True
+        with ORDER_LOCK:
+            orders = _load_orders()
+            found = False
+            for item in orders:
+                if item.get("id") == order_id:
+                    if not confirmed and item.get("cashReceiptIssued"):
+                        self.send_json(409, {"error": "현금영수증을 발급한 주문은 입금 확인을 되돌리기 전에 발급 표시를 먼저 되돌려 주세요."})
+                        return
+                    item["paymentConfirmed"] = confirmed
+                    found = True
+                    break
+            if not found:
+                self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
+                return
+            _save_orders(orders)
+        self.send_json(200, {"id": order_id, "paymentConfirmed": confirmed})
 
     def admin_logout(self):
         ADMIN_SESSIONS.pop(self.bearer_token(), None)

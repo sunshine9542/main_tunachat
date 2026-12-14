@@ -124,8 +124,8 @@ function guidance_text(string $product, string $productName): string
         . "예금주: 소리꼴라쥬(주)\n\n"
         . "입금자명은 주문에 적은 이름과 같게 보내 주세요.\n\n"
         . $timing . "\n\n"
-        . "이 메일은 발신 전용입니다.\n"
-        . "문의는 사이트 비밀글문의에 남기거나 soricollage@naver.com으로 보내 주세요.";
+        . "해당 메일은 발신 전용입니다.\n"
+        . "문의는 주문현황에 남기거나 soricollage@naver.com으로 보내 주세요.";
 }
 
 function send_guidance_email(string $recipient, string $body): bool
@@ -193,6 +193,18 @@ function cash_receipt_view(array $personal): array
     ];
 }
 
+function notice_text_for_customer(string $text): string
+{
+    $kept = [];
+    foreach (preg_split("/\r\n|\n|\r/", $text) as $line) {
+        if (preg_match('/^(은행|계좌번호|예금주):/u', trim($line))) {
+            continue;
+        }
+        $kept[] = $line;
+    }
+    return implode("\n", $kept);
+}
+
 function private_order(array $order, string $key): array
 {
     $personal = decrypt_personal((string)($order['secret'] ?? ''), $key);
@@ -208,6 +220,8 @@ function private_order(array $order, string $key): array
         'createdAt' => $order['createdAt'] ?? '',
         'noticeStatus' => $order['noticeStatus'] ?? '',
         'noticeText' => (string)$personal['noticeText'],
+        'cashReceiptIssued' => !empty($order['cashReceiptIssued']),
+        'paymentConfirmed' => !empty($order['paymentConfirmed']),
     ];
     return $result + cash_receipt_view($personal);
 }
@@ -432,14 +446,16 @@ if ($route === 'view' && $method === 'POST') {
         }
     }
     if (!$order) {
-        respond(404, ['error' => '비밀글을 찾을 수 없습니다.']);
+        respond(404, ['error' => '주문을 찾을 수 없습니다.']);
     }
     if (!password_matches($order, $password)) {
         note_failure($dataDir, $attemptFile, $lockKey);
         respond(403, ['error' => '비밀번호가 올바르지 않습니다.']);
     }
     clear_failures($attemptFile, $lockKey);
-    respond(200, private_order($order, $key));
+    $view = private_order($order, $key);
+    $view['noticeText'] = notice_text_for_customer((string)$view['noticeText']);
+    respond(200, $view);
 }
 
 if ($route === 'delete' && $method === 'POST') {
@@ -458,7 +474,7 @@ if ($route === 'delete' && $method === 'POST') {
         }
     }
     if (!$order) {
-        respond(404, ['error' => '비밀글을 찾을 수 없습니다.']);
+        respond(404, ['error' => '주문을 찾을 수 없습니다.']);
     }
     if (!password_matches($order, $password)) {
         note_failure($dataDir, $attemptFile, $lockKey);
@@ -512,10 +528,62 @@ if ($route === 'admin-delete' && $method === 'POST') {
         }
     }
     if (!$found) {
-        respond(404, ['error' => '비밀글을 찾을 수 없습니다.']);
+        respond(404, ['error' => '주문을 찾을 수 없습니다.']);
     }
     write_json_file($ordersFile, array_values(array_filter($orders, static fn($item) => ($item['id'] ?? '') !== $orderId)));
     respond(200, ['deleted' => true]);
+}
+
+if ($route === 'admin-cash-issued' && $method === 'POST') {
+    if (!session_valid($sessionFile, bearer_token())) {
+        respond(401, ['error' => '관리자 확인이 필요합니다.']);
+    }
+    $orderId = (string)($body['id'] ?? '');
+    $issued = ($body['issued'] ?? false) === true;
+    $orders = load_orders($ordersFile);
+    $found = false;
+    foreach ($orders as &$item) {
+        if (($item['id'] ?? '') === $orderId) {
+            if ($issued && empty($item['paymentConfirmed'])) {
+                respond(409, ['error' => '입금이 확인된 주문만 현금영수증을 발급한 것으로 표시할 수 있습니다.']);
+            }
+            $item['cashReceiptIssued'] = $issued;
+            $found = true;
+            break;
+        }
+    }
+    unset($item);
+    if (!$found) {
+        respond(404, ['error' => '주문을 찾을 수 없습니다.']);
+    }
+    write_json_file($ordersFile, $orders);
+    respond(200, ['id' => $orderId, 'cashReceiptIssued' => $issued]);
+}
+
+if ($route === 'admin-payment' && $method === 'POST') {
+    if (!session_valid($sessionFile, bearer_token())) {
+        respond(401, ['error' => '관리자 확인이 필요합니다.']);
+    }
+    $orderId = (string)($body['id'] ?? '');
+    $confirmed = ($body['confirmed'] ?? false) === true;
+    $orders = load_orders($ordersFile);
+    $found = false;
+    foreach ($orders as &$item) {
+        if (($item['id'] ?? '') === $orderId) {
+            if (!$confirmed && !empty($item['cashReceiptIssued'])) {
+                respond(409, ['error' => '현금영수증을 발급한 주문은 입금 확인을 되돌리기 전에 발급 표시를 먼저 되돌려 주세요.']);
+            }
+            $item['paymentConfirmed'] = $confirmed;
+            $found = true;
+            break;
+        }
+    }
+    unset($item);
+    if (!$found) {
+        respond(404, ['error' => '주문을 찾을 수 없습니다.']);
+    }
+    write_json_file($ordersFile, $orders);
+    respond(200, ['id' => $orderId, 'paymentConfirmed' => $confirmed]);
 }
 
 if ($route === 'admin-logout' && $method === 'POST') {

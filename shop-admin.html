@@ -5,7 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>주문 문의 · 떠나찾 관리</title>
   <link rel="icon" href="favicon.png?v=2" type="image/png">
-  <link rel="stylesheet" href="shop.css?v=19">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="preload" href="shop.css?v=23" as="style">
+  <link rel="stylesheet" href="shop.css?v=23">
+  <link rel="preload" href="https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/S-CoreDream-8Heavy.woff" as="font" type="font/woff" crossorigin>
+  <style>
+    .site-header { position: sticky; top: 0; z-index: 100; background: #fff; border-bottom: 1px solid #e7e9ec; font-family: "S-CoreDream", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif; color: #444; }
+    .site-header .header-inner { max-width: 1140px; margin: 0 auto; padding: 0 16px; min-height: 64px; display: flex; align-items: center; gap: 20px; }
+    .site-header .logo img { height: 44px; width: auto; display: block; }
+    .site-nav { flex: 1; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 14px; }
+    .site-nav > a, .site-nav .nav-drop > button { color: #6a6a6a; text-decoration: none; padding: 8px 4px; border: 0; background: none; font: inherit; font-weight: 800; }
+    .nav-drop { position: relative; }
+    .nav-drop .sub { display: none; position: absolute; }
+    .site-header .site-nav > a.btn-app { color: #6f2b90; font-weight: 800; text-decoration: none; white-space: nowrap; }
+  </style>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -31,7 +44,7 @@
           <div class="sub">
             <a href="https://www.tunachat.net/" target="_blank" rel="noopener noreferrer">떠나찾앱 바로가기</a>
             <a href="/tunachat-intro/">떠나찾 소개</a>
-            <a href="/tunachat-coupon/" class="active">떠나찾 상점</a>
+            <a href="shop.html" class="active">떠나찾 상점</a>
           </div>
         </div>
         <a href="/contact-us/">CONTACT US</a>
@@ -39,21 +52,12 @@
       </nav>
     </div>
   </header>
-  <header class="shop-header">
-    <div class="shop-header-inner">
-      <a class="shop-brand" href="shop.html">
-        <img src="favicon.png?v=2" alt="">
-        <span>주문 문의</span>
-      </a>
-      <a class="shop-back" href="admin.html">관리자</a>
-    </div>
-  </header>
 
   <main class="shop-main">
     <section class="shop-hero order-hero">
       <p class="shop-kicker">ADMIN</p>
-      <h1>들어온 문의글</h1>
-      <p class="shop-lead">관리자만 비밀글 내용을 볼 수 있습니다. 확인이 끝난 뒤에는 로그아웃해 주세요.</p>
+      <h1>들어온 주문</h1>
+      <p class="shop-lead">관리자만 주문내용을 볼 수 있습니다. 확인이 끝난 뒤에는 로그아웃해 주세요.</p>
     </section>
 
     <form id="admin-order-form" class="order-form">
@@ -62,10 +66,20 @@
       </label>
       <p id="admin-error" class="order-error" role="alert"></p>
       <div class="admin-actions">
-        <button class="detail-cta" type="submit">문의글 보기</button>
+        <button class="detail-cta" type="submit">주문내용 보기</button>
         <button class="detail-cta detail-cta-ghost" id="admin-logout" type="button" hidden>로그아웃</button>
       </div>
     </form>
+
+    <section id="admin-cash-receipts" class="admin-cash-receipts" hidden>
+      <h2>현금영수증 요청</h2>
+      <p class="shop-lead">현금영수증을 요청한 주문만 모아 보여 줍니다. 송금이 확인된 뒤에만 발급합니다. 입금을 확인한 주문만 발급할 목록에 들어갑니다.</p>
+      <div class="admin-actions">
+        <button class="detail-cta detail-cta-ghost" id="admin-cash-issue-download" type="button">발급할 목록 받기</button>
+        <button class="detail-cta detail-cta-ghost" id="admin-cash-download" type="button">요청 목록 받기</button>
+      </div>
+      <div id="admin-cash-list" class="admin-order-list" aria-live="polite"></div>
+    </section>
 
     <section id="admin-order-list" class="admin-order-list" aria-live="polite"></section>
   </main>
@@ -74,7 +88,7 @@
     <p>떠나찾 힐링시리즈 · 소리꼴라쥬</p>
     <p><a href="shop-privacy.html">주문 개인정보 안내</a></p>
   </footer>
-  <script src="shop-order.js?v=10"></script>
+  <script src="shop-order.js?v=15"></script>
   <script src="shop-nav.js"></script>
 </body>
 </html>
