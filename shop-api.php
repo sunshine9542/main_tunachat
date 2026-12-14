@@ -124,8 +124,8 @@ function guidance_text(string $product, string $productName): string
         . "예금주: 소리꼴라쥬(주)\n\n"
         . "입금자명은 주문에 적은 이름과 같게 보내 주세요.\n\n"
         . $timing . "\n\n"
-        . "이 메일은 발신 전용입니다.\n"
-        . "문의는 사이트 비밀글문의에 남기거나 soricollage@naver.com으로 보내 주세요.";
+        . "해당 메일은 발신 전용입니다.\n"
+        . "문의는 주문현황에 남기거나 soricollage@naver.com으로 보내 주세요.";
 }
 
 function send_guidance_email(string $recipient, string $body): bool
@@ -432,7 +432,7 @@ if ($route === 'view' && $method === 'POST') {
         }
     }
     if (!$order) {
-        respond(404, ['error' => '비밀글을 찾을 수 없습니다.']);
+        respond(404, ['error' => '주문을 찾을 수 없습니다.']);
     }
     if (!password_matches($order, $password)) {
         note_failure($dataDir, $attemptFile, $lockKey);
@@ -458,7 +458,7 @@ if ($route === 'delete' && $method === 'POST') {
         }
     }
     if (!$order) {
-        respond(404, ['error' => '비밀글을 찾을 수 없습니다.']);
+        respond(404, ['error' => '주문을 찾을 수 없습니다.']);
     }
     if (!password_matches($order, $password)) {
         note_failure($dataDir, $attemptFile, $lockKey);
@@ -512,7 +512,7 @@ if ($route === 'admin-delete' && $method === 'POST') {
         }
     }
     if (!$found) {
-        respond(404, ['error' => '비밀글을 찾을 수 없습니다.']);
+        respond(404, ['error' => '주문을 찾을 수 없습니다.']);
     }
     write_json_file($ordersFile, array_values(array_filter($orders, static fn($item) => ($item['id'] ?? '') !== $orderId)));
     respond(200, ['deleted' => true]);

@@ -126,8 +126,8 @@ def guidance_text(product, product_name):
         "입금자명은 주문에 적은 이름과 같게 보내 주세요.\n\n"
         + timing
         + "\n\n"
-        + "이 메일은 발신 전용입니다.\n"
-        + "문의는 사이트 비밀글문의에 남기거나 soricollage@naver.com으로 보내 주세요."
+        + "해당 메일은 발신 전용입니다.\n"
+        + "문의는 주문현황에 남기거나 soricollage@naver.com으로 보내 주세요."
     )
 
 
@@ -569,7 +569,7 @@ class ShopHandler(SimpleHTTPRequestHandler):
             return
         order = next((item for item in load_orders() if item.get("id") == order_id), None)
         if not order:
-            self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
+            self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
             return
         if not password_matches(order, password):
             note_failure(key)
@@ -592,7 +592,7 @@ class ShopHandler(SimpleHTTPRequestHandler):
         orders = _load_orders()
         order = next((item for item in orders if item.get("id") == order_id), None)
         if not order:
-            self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
+            self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
             return
         if not password_matches(order, password):
             note_failure(key)
@@ -629,7 +629,7 @@ class ShopHandler(SimpleHTTPRequestHandler):
         with ORDER_LOCK:
             orders = _load_orders()
             if not any(item.get("id") == order_id for item in orders):
-                self.send_json(404, {"error": "비밀글을 찾을 수 없습니다."})
+                self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
                 return
             _save_orders([item for item in orders if item.get("id") != order_id])
         self.send_json(200, {"deleted": True})

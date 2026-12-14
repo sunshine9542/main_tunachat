@@ -211,7 +211,7 @@ async function renderBoard() {
     const data = await readJson(response);
     orders = Array.isArray(data) ? data : [];
   } catch (e) {
-    list.innerHTML = '<p class="order-empty">주문 게시판을 불러오지 못했습니다.</p>';
+    list.innerHTML = '<p class="order-empty">주문현황을 불러오지 못했습니다.</p>';
     return;
   }
   const doneId = new URLSearchParams(location.search).get('done') || sessionStorage.getItem('tunachat_shop_order_done');
@@ -227,12 +227,12 @@ async function renderBoard() {
     }
   }
   if (!orders.length) {
-    list.innerHTML = '<p class="order-empty">아직 남긴 비밀글이 없습니다.</p>';
+    list.innerHTML = '<p class="order-empty">아직 남긴 주문이 없습니다.</p>';
     return;
   }
   list.innerHTML = orders.map((order) => (
     '<button type="button" class="order-row" data-id="' + escapeHtml(order.id) + '">' +
-      '<span class="order-lock">비밀글</span>' +
+      '<span class="order-lock">주문</span>' +
       '<span class="order-row-title">' + escapeHtml(order.productName) + ' 주문</span>' +
       '<span class="order-row-date">' + formatDate(order.createdAt) + '</span>' +
     '</button>'
@@ -265,7 +265,7 @@ function cashReceiptDetailRows(order, escaped) {
 }
 
 function detailHtml(order) {
-  return '<h2>비밀글</h2>' +
+  return '<h2>주문내용</h2>' +
     '<dl class="order-secret-meta">' +
       '<div><dt>상품</dt><dd></dd></div>' +
       '<div><dt>이름</dt><dd></dd></div>' +
@@ -283,7 +283,7 @@ function detailHtml(order) {
     '</div>' +
     '<div class="shop-contact">' +
       '<p>주문 안내는 admin@playio.net에서 자동으로 보냅니다.</p>' +
-      '<p>이 메일은 발신 전용입니다. 문의는 사이트 비밀글문의에 남기거나 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a>으로 보내 주세요.</p>' +
+      '<p>해당 메일은 발신 전용입니다. 문의는 주문현황에 남기거나 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a>으로 보내 주세요.</p>' +
     '</div>' +
     '<button class="detail-cta detail-cta-ghost" id="order-delete" type="button">이 주문 삭제</button>';
 }
@@ -311,7 +311,7 @@ function fillDetail(panel, order) {
 async function openSecretOrder(id) {
   const panel = document.getElementById('order-secret-panel');
   if (!panel) return;
-  const password = prompt('비밀글 비밀번호를 입력해 주세요.');
+  const password = prompt('주문 비밀번호를 입력해 주세요.');
   if (password == null) return;
   const response = await fetch(shopApi('/api/shop-orders/view'), {
     method: 'POST',
@@ -320,7 +320,7 @@ async function openSecretOrder(id) {
   });
   const data = await readJson(response);
   if (!response.ok) {
-    alert(data.error || '비밀글을 열 수 없습니다.');
+    alert(data.error || '주문내용을 열 수 없습니다.');
     return;
   }
   panel.hidden = false;
@@ -366,7 +366,7 @@ function renderAdminOrders(data) {
   const logout = document.getElementById('admin-logout');
   if (logout) logout.hidden = false;
   if (!data.length) {
-    list.innerHTML = '<p class="order-empty">아직 들어온 문의글이 없습니다.</p>';
+    list.innerHTML = '<p class="order-empty">아직 들어온 주문이 없습니다.</p>';
     return;
   }
   list.innerHTML = data.map((order) => (
@@ -409,7 +409,7 @@ async function fetchAdminOrders() {
     sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     const logout = document.getElementById('admin-logout');
     if (logout) logout.hidden = true;
-    error.textContent = data.error || '문의글을 불러오지 못했습니다.';
+    error.textContent = data.error || '주문내용을 불러오지 못했습니다.';
     list.innerHTML = '';
     return;
   }
@@ -431,7 +431,7 @@ async function loadAdminOrders(event) {
   const data = await readJson(response);
   document.getElementById('admin-password').value = '';
   if (!response.ok || !data.token) {
-    error.textContent = data.error || '문의글을 불러오지 못했습니다.';
+    error.textContent = data.error || '주문내용을 불러오지 못했습니다.';
     list.innerHTML = '';
     return;
   }
@@ -441,7 +441,7 @@ async function loadAdminOrders(event) {
 }
 
 async function deleteAdminOrder(id) {
-  if (!confirm('이 문의글과 개인정보를 삭제할까요?')) return;
+  if (!confirm('이 주문과 개인정보를 삭제할까요?')) return;
   const response = await fetch(shopApi('/api/shop-admin/delete'), {
     method: 'POST',
     headers: adminHeaders(),
@@ -449,7 +449,7 @@ async function deleteAdminOrder(id) {
   });
   const data = await readJson(response);
   if (!response.ok) {
-    alert(data.error || '문의글을 삭제하지 못했습니다.');
+    alert(data.error || '주문을 삭제하지 못했습니다.');
     return;
   }
   await fetchAdminOrders();
