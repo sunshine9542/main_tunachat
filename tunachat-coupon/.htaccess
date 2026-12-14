@@ -1,0 +1,2 @@
+RewriteEngine On
+RewriteRule ^(?:index\.html)?$ /tunachat-shop/shop.html [R=302,L]
