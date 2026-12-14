@@ -5,6 +5,20 @@ const PRODUCTS = {
 };
 
 const ADMIN_TOKEN_KEY = 'tunachat_shop_admin_token';
+
+function shopApi(path) {
+  const routes = {
+    '/api/shop-orders': 'orders',
+    '/api/shop-orders/view': 'view',
+    '/api/shop-orders/delete': 'delete',
+    '/api/shop-admin/login': 'admin-login',
+    '/api/shop-admin/orders': 'admin-orders',
+    '/api/shop-admin/delete': 'admin-delete',
+    '/api/shop-admin/logout': 'admin-logout',
+  };
+  const base = location.pathname.replace(/[^/]*$/, '');
+  return base + 'shop-api.php?route=' + encodeURIComponent(routes[path] || '');
+}
 let adminView = 0;
 let cashReceiptNumberEdited = false;
 let cashReceiptPhoneSeen = '';
@@ -150,7 +164,7 @@ async function submitSecretOrder(event) {
   }
 
   try {
-    const response = await fetch('/api/shop-orders', {
+    const response = await fetch(shopApi('/api/shop-orders'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -193,7 +207,7 @@ async function renderBoard() {
   if (!list) return;
   let orders = [];
   try {
-    const response = await fetch('/api/shop-orders');
+    const response = await fetch(shopApi('/api/shop-orders'));
     const data = await readJson(response);
     orders = Array.isArray(data) ? data : [];
   } catch (e) {
@@ -268,8 +282,8 @@ function detailHtml(order) {
       '<p>주문 화면에 안내된 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>' +
     '</div>' +
     '<div class="shop-contact">' +
-      '<p>주문 안내는 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a>에서 보냅니다.</p>' +
-      '<p>추가 문의가 있으면 그 메일이나 사이트 비밀글문의를 이용해 주세요.</p>' +
+      '<p>주문 안내는 admin@playio.net에서 자동으로 보냅니다.</p>' +
+      '<p>이 메일은 발신 전용입니다. 문의는 사이트 비밀글문의에 남기거나 <a href="mailto:soricollage@naver.com">soricollage@naver.com</a>으로 보내 주세요.</p>' +
     '</div>' +
     '<button class="detail-cta detail-cta-ghost" id="order-delete" type="button">이 주문 삭제</button>';
 }
@@ -299,7 +313,7 @@ async function openSecretOrder(id) {
   if (!panel) return;
   const password = prompt('비밀글 비밀번호를 입력해 주세요.');
   if (password == null) return;
-  const response = await fetch('/api/shop-orders/view', {
+  const response = await fetch(shopApi('/api/shop-orders/view'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id, password }),
@@ -321,7 +335,7 @@ async function openSecretOrder(id) {
 
 async function deleteOwnOrder(id, password, panel) {
   if (!confirm('이 주문과 개인정보를 삭제할까요?')) return;
-  const response = await fetch('/api/shop-orders/delete', {
+  const response = await fetch(shopApi('/api/shop-orders/delete'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id, password }),
@@ -381,7 +395,7 @@ async function fetchAdminOrders() {
   const view = adminView;
   const error = document.getElementById('admin-error');
   const list = document.getElementById('admin-order-list');
-  const response = await fetch('/api/shop-admin/orders', {
+  const response = await fetch(shopApi('/api/shop-admin/orders'), {
     method: 'POST',
     headers: adminHeaders(),
     body: '{}',
@@ -409,7 +423,7 @@ async function loadAdminOrders(event) {
   const error = document.getElementById('admin-error');
   const list = document.getElementById('admin-order-list');
   error.textContent = '';
-  const response = await fetch('/api/shop-admin/login', {
+  const response = await fetch(shopApi('/api/shop-admin/login'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ password }),
@@ -428,7 +442,7 @@ async function loadAdminOrders(event) {
 
 async function deleteAdminOrder(id) {
   if (!confirm('이 문의글과 개인정보를 삭제할까요?')) return;
-  const response = await fetch('/api/shop-admin/delete', {
+  const response = await fetch(shopApi('/api/shop-admin/delete'), {
     method: 'POST',
     headers: adminHeaders(),
     body: JSON.stringify({ id }),
@@ -443,7 +457,7 @@ async function deleteAdminOrder(id) {
 
 async function logoutAdmin() {
   adminView += 1;
-  await fetch('/api/shop-admin/logout', {
+  await fetch(shopApi('/api/shop-admin/logout'), {
     method: 'POST',
     headers: adminHeaders(),
     body: '{}',

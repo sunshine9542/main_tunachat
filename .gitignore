@@ -1,0 +1,4 @@
+__pycache__/
+shop-data/*
+!shop-data/.htaccess
+!shop-data/index.html

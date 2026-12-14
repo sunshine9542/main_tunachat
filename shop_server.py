@@ -126,8 +126,8 @@ def guidance_text(product, product_name):
         "입금자명은 주문에 적은 이름과 같게 보내 주세요.\n\n"
         + timing
         + "\n\n"
-        + "주문 안내는 soricollage@naver.com에서 보냅니다.\n"
-        + "추가 문의가 있으면 그 메일이나 사이트 비밀글문의를 이용해 주세요."
+        + "이 메일은 발신 전용입니다.\n"
+        + "문의는 사이트 비밀글문의에 남기거나 soricollage@naver.com으로 보내 주세요."
     )
 
 
@@ -152,6 +152,9 @@ def send_guidance_email(recipient, body):
     message["Subject"] = "떠나찾 상점 주문 안내"
     message["From"] = sender
     message["To"] = recipient
+    reply_to = os.environ.get("SHOP_SMTP_REPLY_TO", "soricollage@naver.com").strip()
+    if reply_to and "@" in reply_to and "\n" not in reply_to and "\r" not in reply_to:
+        message["Reply-To"] = reply_to
     message.set_content(body)
     try:
         if use_ssl:
