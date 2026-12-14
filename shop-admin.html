@@ -73,8 +73,9 @@
 
     <section id="admin-cash-receipts" class="admin-cash-receipts" hidden>
       <h2>현금영수증 요청</h2>
-      <p class="shop-lead">현금영수증을 요청한 주문만 모아 보여 줍니다. 발급한 뒤에는 발급 완료로 표시해 두면 남은 요청을 구분할 수 있습니다.</p>
+      <p class="shop-lead">현금영수증을 요청한 주문만 모아 보여 줍니다. 송금이 확인된 뒤에만 발급합니다. 입금을 확인한 주문만 발급할 목록에 들어갑니다.</p>
       <div class="admin-actions">
+        <button class="detail-cta detail-cta-ghost" id="admin-cash-issue-download" type="button">발급할 목록 받기</button>
         <button class="detail-cta detail-cta-ghost" id="admin-cash-download" type="button">요청 목록 받기</button>
       </div>
       <div id="admin-cash-list" class="admin-order-list" aria-live="polite"></div>
@@ -87,7 +88,7 @@
     <p>떠나찾 힐링시리즈 · 소리꼴라쥬</p>
     <p><a href="shop-privacy.html">주문 개인정보 안내</a></p>
   </footer>
-  <script src="shop-order.js?v=13"></script>
+  <script src="shop-order.js?v=14"></script>
   <script src="shop-nav.js"></script>
 </body>
 </html>

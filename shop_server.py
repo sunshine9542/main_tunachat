@@ -316,6 +316,7 @@ def private_order(order):
         "noticeStatus": order.get("noticeStatus", ""),
         "noticeText": personal.get("noticeText", ""),
         "cashReceiptIssued": bool(order.get("cashReceiptIssued")),
+        "paymentConfirmed": bool(order.get("paymentConfirmed")),
     }
     result.update(cash_receipt_view(personal))
     return result
@@ -488,6 +489,9 @@ class ShopHandler(SimpleHTTPRequestHandler):
         if path == "/api/shop-admin/cash-issued":
             self.admin_cash_issued(body)
             return
+        if path == "/api/shop-admin/payment":
+            self.admin_payment(body)
+            return
         self.send_json(404, {"error": "없는 요청입니다."})
 
     def bearer_token(self):
@@ -649,6 +653,9 @@ class ShopHandler(SimpleHTTPRequestHandler):
             found = False
             for item in orders:
                 if item.get("id") == order_id:
+                    if issued and not item.get("paymentConfirmed"):
+                        self.send_json(409, {"error": "입금이 확인된 주문만 현금영수증을 발급한 것으로 표시할 수 있습니다."})
+                        return
                     item["cashReceiptIssued"] = issued
                     found = True
                     break
@@ -657,6 +664,29 @@ class ShopHandler(SimpleHTTPRequestHandler):
                 return
             _save_orders(orders)
         self.send_json(200, {"id": order_id, "cashReceiptIssued": issued})
+
+    def admin_payment(self, body):
+        if not session_valid(self.bearer_token()):
+            self.send_json(401, {"error": "관리자 확인이 필요합니다."})
+            return
+        order_id = str(body.get("id", ""))
+        confirmed = body.get("confirmed") is True
+        with ORDER_LOCK:
+            orders = _load_orders()
+            found = False
+            for item in orders:
+                if item.get("id") == order_id:
+                    if not confirmed and item.get("cashReceiptIssued"):
+                        self.send_json(409, {"error": "현금영수증을 발급한 주문은 입금 확인을 되돌리기 전에 발급 표시를 먼저 되돌려 주세요."})
+                        return
+                    item["paymentConfirmed"] = confirmed
+                    found = True
+                    break
+            if not found:
+                self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
+                return
+            _save_orders(orders)
+        self.send_json(200, {"id": order_id, "paymentConfirmed": confirmed})
 
     def admin_logout(self):
         ADMIN_SESSIONS.pop(self.bearer_token(), None)

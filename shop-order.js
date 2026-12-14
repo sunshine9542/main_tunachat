@@ -16,6 +16,7 @@ function shopApi(path) {
     '/api/shop-admin/delete': 'admin-delete',
     '/api/shop-admin/logout': 'admin-logout',
     '/api/shop-admin/cash-issued': 'admin-cash-issued',
+    '/api/shop-admin/payment': 'admin-payment',
   };
   const base = location.pathname.replace(/[^/]*$/, '');
   return base + 'shop-api.php?route=' + encodeURIComponent(routes[path] || '');
@@ -373,10 +374,15 @@ function csvCell(value) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
-function downloadCashReceipts() {
-  const rows = cashReceiptRequests(adminOrdersCache);
+function cashReceiptStatus(order) {
+  if (order.cashReceiptIssued) return '발급 완료';
+  if (!order.paymentConfirmed) return '입금 확인 전';
+  return '발급 전';
+}
+
+function downloadCashReceiptFile(rows, filename) {
   const lines = [
-    ['주문일', '상품', '이름', '입금자명', '연락처', '이메일', '용도', '발급 번호', '발급 상태'].map(csvCell).join(','),
+    ['주문일', '상품', '이름', '입금자명', '연락처', '이메일', '용도', '발급 번호', '입금 상태', '발급 상태'].map(csvCell).join(','),
   ];
   rows.forEach((order) => {
     lines.push([
@@ -388,18 +394,28 @@ function downloadCashReceipts() {
       order.email || '',
       order.cashReceiptPurpose || '',
       order.cashReceiptNumber || '',
-      order.cashReceiptIssued ? '발급 완료' : '발급 전',
+      order.paymentConfirmed ? '입금 확인' : '입금 확인 전',
+      cashReceiptStatus(order),
     ].map(csvCell).join(','));
   });
   const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = '현금영수증-요청.csv';
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+function downloadCashReceipts() {
+  downloadCashReceiptFile(cashReceiptRequests(adminOrdersCache), '현금영수증-요청.csv');
+}
+
+function downloadCashReceiptsToIssue() {
+  const rows = cashReceiptRequests(adminOrdersCache).filter((order) => order.paymentConfirmed && !order.cashReceiptIssued);
+  downloadCashReceiptFile(rows, '현금영수증-발급할-목록.csv');
 }
 
 function renderCashReceipts(data) {
@@ -413,7 +429,7 @@ function renderCashReceipts(data) {
     return;
   }
   list.innerHTML = '<div class="admin-cash-table-wrap"><table class="admin-cash-table"><thead><tr>' +
-    '<th>주문일</th><th>상품</th><th>이름</th><th>입금자명</th><th>연락처</th><th>이메일</th><th>용도</th><th>발급 번호</th><th>상태</th><th>표시</th>' +
+    '<th>주문일</th><th>상품</th><th>이름</th><th>입금자명</th><th>연락처</th><th>이메일</th><th>용도</th><th>발급 번호</th><th>입금</th><th>상태</th><th>표시</th>' +
     '</tr></thead><tbody>' +
     rows.map((order) => (
       '<tr>' +
@@ -425,16 +441,41 @@ function renderCashReceipts(data) {
         '<td>' + escapeHtml(order.email || '') + '</td>' +
         '<td>' + escapeHtml(order.cashReceiptPurpose || '') + '</td>' +
         '<td>' + escapeHtml(order.cashReceiptNumber || '') + '</td>' +
-        '<td class="admin-cash-status">' + (order.cashReceiptIssued ? '발급 완료' : '발급 전') + '</td>' +
-        '<td><button class="detail-cta detail-cta-ghost" type="button" data-cash-issued="' + escapeHtml(order.id) + '" data-issued="' + (order.cashReceiptIssued ? '1' : '0') + '">' +
-          (order.cashReceiptIssued ? '발급 전으로 되돌리기' : '발급 완료로 표시') +
-        '</button></td>' +
+        '<td>' + (order.paymentConfirmed ? '입금 확인' : '입금 확인 전') + '</td>' +
+        '<td class="admin-cash-status">' + escapeHtml(cashReceiptStatus(order)) + '</td>' +
+        '<td>' +
+          '<button class="detail-cta detail-cta-ghost" type="button" data-payment="' + escapeHtml(order.id) + '" data-confirmed="' + (order.paymentConfirmed ? '1' : '0') + '">' +
+            (order.paymentConfirmed ? '입금 확인 되돌리기' : '입금 확인') +
+          '</button>' +
+          (order.paymentConfirmed || order.cashReceiptIssued
+            ? ' <button class="detail-cta detail-cta-ghost" type="button" data-cash-issued="' + escapeHtml(order.id) + '" data-issued="' + (order.cashReceiptIssued ? '1' : '0') + '">' +
+              (order.cashReceiptIssued ? '발급 전으로 되돌리기' : '발급 완료로 표시') +
+              '</button>'
+            : '') +
+        '</td>' +
       '</tr>'
     )).join('') +
     '</tbody></table></div>';
   list.querySelectorAll('[data-cash-issued]').forEach((button) => {
     button.addEventListener('click', () => markCashReceiptIssued(button.dataset.cashIssued, button.dataset.issued !== '1'));
   });
+  list.querySelectorAll('[data-payment]').forEach((button) => {
+    button.addEventListener('click', () => markPaymentConfirmed(button.dataset.payment, button.dataset.confirmed !== '1'));
+  });
+}
+
+async function markPaymentConfirmed(id, confirmed) {
+  const response = await fetch(shopApi('/api/shop-admin/payment'), {
+    method: 'POST',
+    headers: adminHeaders(),
+    body: JSON.stringify({ id, confirmed }),
+  });
+  const data = await readJson(response);
+  if (!response.ok) {
+    alert(data.error || '입금 확인 상태를 바꾸지 못했습니다.');
+    return;
+  }
+  await fetchAdminOrders();
 }
 
 async function markCashReceiptIssued(id, issued) {
@@ -462,6 +503,11 @@ function renderAdminOrders(data) {
     download.dataset.bound = '1';
     download.addEventListener('click', downloadCashReceipts);
   }
+  const issueDownload = document.getElementById('admin-cash-issue-download');
+  if (issueDownload && !issueDownload.dataset.bound) {
+    issueDownload.dataset.bound = '1';
+    issueDownload.addEventListener('click', downloadCashReceiptsToIssue);
+  }
   if (!data.length) {
     list.innerHTML = '<p class="order-empty">아직 들어온 주문이 없습니다.</p>';
     return;
@@ -476,15 +522,22 @@ function renderAdminOrders(data) {
         (order.address ? '<div><dt>주소</dt><dd>' + escapeHtml(order.address) + '</dd></div>' : '') +
         '<div><dt>이메일</dt><dd>' + escapeHtml(order.email || '') + '</dd></div>' +
         '<div><dt>입금자명</dt><dd>' + escapeHtml(order.depositor) + '</dd></div>' +
+        '<div><dt>입금</dt><dd>' + (order.paymentConfirmed ? '입금 확인' : '입금 확인 전') + '</dd></div>' +
         cashReceiptDetailRows(order, true) +
         (order.noticeStatus ? '<div><dt>안내</dt><dd>' + escapeHtml(noticeStatusLabel(order.noticeStatus)) + '</dd></div>' : '') +
       '</dl>' +
       (order.noticeText ? '<p class="order-notice-text">' + escapeHtml(order.noticeText) + '</p>' : '') +
+      '<button class="detail-cta detail-cta-ghost" type="button" data-payment="' + escapeHtml(order.id) + '" data-confirmed="' + (order.paymentConfirmed ? '1' : '0') + '">' +
+        (order.paymentConfirmed ? '입금 확인 되돌리기' : '입금 확인') +
+      '</button> ' +
       '<button class="detail-cta detail-cta-ghost" type="button" data-delete="' + escapeHtml(order.id) + '">삭제</button>' +
     '</article>'
   )).join('');
   list.querySelectorAll('[data-delete]').forEach((button) => {
     button.addEventListener('click', () => deleteAdminOrder(button.dataset.delete));
+  });
+  list.querySelectorAll('[data-payment]').forEach((button) => {
+    button.addEventListener('click', () => markPaymentConfirmed(button.dataset.payment, button.dataset.confirmed !== '1'));
   });
 }
 
