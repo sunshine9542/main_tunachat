@@ -315,6 +315,7 @@ def private_order(order):
         "createdAt": order.get("createdAt", ""),
         "noticeStatus": order.get("noticeStatus", ""),
         "noticeText": personal.get("noticeText", ""),
+        "cashReceiptIssued": bool(order.get("cashReceiptIssued")),
     }
     result.update(cash_receipt_view(personal))
     return result
@@ -484,6 +485,9 @@ class ShopHandler(SimpleHTTPRequestHandler):
         if path == "/api/shop-admin/logout":
             self.admin_logout()
             return
+        if path == "/api/shop-admin/cash-issued":
+            self.admin_cash_issued(body)
+            return
         self.send_json(404, {"error": "없는 요청입니다."})
 
     def bearer_token(self):
@@ -633,6 +637,26 @@ class ShopHandler(SimpleHTTPRequestHandler):
                 return
             _save_orders([item for item in orders if item.get("id") != order_id])
         self.send_json(200, {"deleted": True})
+
+    def admin_cash_issued(self, body):
+        if not session_valid(self.bearer_token()):
+            self.send_json(401, {"error": "관리자 확인이 필요합니다."})
+            return
+        order_id = str(body.get("id", ""))
+        issued = body.get("issued") is True
+        with ORDER_LOCK:
+            orders = _load_orders()
+            found = False
+            for item in orders:
+                if item.get("id") == order_id:
+                    item["cashReceiptIssued"] = issued
+                    found = True
+                    break
+            if not found:
+                self.send_json(404, {"error": "주문을 찾을 수 없습니다."})
+                return
+            _save_orders(orders)
+        self.send_json(200, {"id": order_id, "cashReceiptIssued": issued})
 
     def admin_logout(self):
         ADMIN_SESSIONS.pop(self.bearer_token(), None)

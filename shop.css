@@ -769,6 +769,50 @@ a { color: inherit; }
   margin: 16px 0 28px;
 }
 
+.admin-cash-receipts {
+  margin: 20px 0 8px;
+}
+
+.admin-cash-receipts h2 {
+  font-size: 1.15rem;
+  margin-bottom: 6px;
+}
+
+.admin-cash-receipts .shop-lead {
+  margin-bottom: 12px;
+}
+
+.admin-cash-status {
+  font-weight: 700;
+}
+
+.admin-cash-table-wrap {
+  overflow-x: auto;
+  background: #fff;
+  border-radius: 20px;
+  padding: 8px 12px 12px;
+}
+
+.admin-cash-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.admin-cash-table th,
+.admin-cash-table td {
+  text-align: left;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.admin-cash-table td:last-child,
+.admin-cash-table th:last-child {
+  white-space: normal;
+}
+
 .admin-order {
   background: #fff;
   border-radius: 20px;

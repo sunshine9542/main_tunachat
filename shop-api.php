@@ -208,6 +208,7 @@ function private_order(array $order, string $key): array
         'createdAt' => $order['createdAt'] ?? '',
         'noticeStatus' => $order['noticeStatus'] ?? '',
         'noticeText' => (string)$personal['noticeText'],
+        'cashReceiptIssued' => !empty($order['cashReceiptIssued']),
     ];
     return $result + cash_receipt_view($personal);
 }
@@ -516,6 +517,29 @@ if ($route === 'admin-delete' && $method === 'POST') {
     }
     write_json_file($ordersFile, array_values(array_filter($orders, static fn($item) => ($item['id'] ?? '') !== $orderId)));
     respond(200, ['deleted' => true]);
+}
+
+if ($route === 'admin-cash-issued' && $method === 'POST') {
+    if (!session_valid($sessionFile, bearer_token())) {
+        respond(401, ['error' => '관리자 확인이 필요합니다.']);
+    }
+    $orderId = (string)($body['id'] ?? '');
+    $issued = ($body['issued'] ?? false) === true;
+    $orders = load_orders($ordersFile);
+    $found = false;
+    foreach ($orders as &$item) {
+        if (($item['id'] ?? '') === $orderId) {
+            $item['cashReceiptIssued'] = $issued;
+            $found = true;
+            break;
+        }
+    }
+    unset($item);
+    if (!$found) {
+        respond(404, ['error' => '주문을 찾을 수 없습니다.']);
+    }
+    write_json_file($ordersFile, $orders);
+    respond(200, ['id' => $orderId, 'cashReceiptIssued' => $issued]);
 }
 
 if ($route === 'admin-logout' && $method === 'POST') {
