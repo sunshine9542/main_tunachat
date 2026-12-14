@@ -224,8 +224,8 @@ async function renderBoard() {
     const status = sessionStorage.getItem('tunachat_shop_notice_status') || 'pending';
     if (notice) {
       if (status === 'sent') notice.textContent = '주문 안내를 이메일로 보냈습니다.';
-      else if (status === 'not_sent') notice.textContent = '주문은 저장되었지만 안내 메일은 보내지 못했습니다.';
-      else notice.textContent = '주문 안내 메일은 아직 보내지 않았습니다. 송금 안내는 주문 화면에서 확인할 수 있습니다.';
+      else if (status === 'not_sent') notice.textContent = '주문은 저장되었지만 안내 메일은 보내지 못했습니다. 계좌 안내는 메일로 보내 드립니다. 메일이 오지 않으면 soricollage@naver.com으로 알려 주세요.';
+      else notice.textContent = '주문 안내 메일은 아직 보내지 않았습니다. 계좌는 안내 메일로 보내 드립니다.';
     }
   }
   if (!orders.length) {
@@ -242,6 +242,10 @@ async function renderBoard() {
   list.querySelectorAll('.order-row').forEach((button) => {
     button.addEventListener('click', () => openSecretOrder(button.dataset.id));
   });
+}
+
+function customerNoticeText(text) {
+  return String(text).split(/\r\n|\n|\r/).filter((line) => !/^(은행|계좌번호|예금주):/.test(line.trim())).join('\n');
 }
 
 function noticeStatusLabel(status) {
@@ -281,7 +285,7 @@ function detailHtml(order) {
     (order.noticeText ? '<p class="order-notice-text"></p>' : '') +
     '<div class="order-transfer">' +
       '<h3>송금 안내</h3>' +
-      '<p>주문 화면에 안내된 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>' +
+      '<p>안내 메일에 적힌 계좌로 송금해 주세요. 입금자명은 주문에 적은 이름으로 보내 주세요.</p>' +
     '</div>' +
     '<div class="shop-contact">' +
       '<p>주문 안내는 admin@playio.net에서 자동으로 보냅니다.</p>' +
@@ -307,7 +311,7 @@ function fillDetail(panel, order) {
   if (cashNumber) cashNumber.textContent = order.cashReceiptNumber || '';
   if (order.noticeStatus) values[index++].textContent = noticeStatusLabel(order.noticeStatus);
   const notice = panel.querySelector('.order-notice-text');
-  if (notice) notice.textContent = order.noticeText || '';
+  if (notice) notice.textContent = customerNoticeText(order.noticeText || '');
 }
 
 async function openSecretOrder(id) {

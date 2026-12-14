@@ -193,6 +193,18 @@ function cash_receipt_view(array $personal): array
     ];
 }
 
+function notice_text_for_customer(string $text): string
+{
+    $kept = [];
+    foreach (preg_split("/\r\n|\n|\r/", $text) as $line) {
+        if (preg_match('/^(은행|계좌번호|예금주):/u', trim($line))) {
+            continue;
+        }
+        $kept[] = $line;
+    }
+    return implode("\n", $kept);
+}
+
 function private_order(array $order, string $key): array
 {
     $personal = decrypt_personal((string)($order['secret'] ?? ''), $key);
@@ -441,7 +453,9 @@ if ($route === 'view' && $method === 'POST') {
         respond(403, ['error' => '비밀번호가 올바르지 않습니다.']);
     }
     clear_failures($attemptFile, $lockKey);
-    respond(200, private_order($order, $key));
+    $view = private_order($order, $key);
+    $view['noticeText'] = notice_text_for_customer((string)$view['noticeText']);
+    respond(200, $view);
 }
 
 if ($route === 'delete' && $method === 'POST') {

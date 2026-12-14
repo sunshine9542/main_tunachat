@@ -301,6 +301,16 @@ def cash_receipt_view(personal):
     }
 
 
+def notice_text_for_customer(text):
+    kept = []
+    for line in str(text).splitlines():
+        stripped = line.strip()
+        if stripped.startswith("은행:") or stripped.startswith("계좌번호:") or stripped.startswith("예금주:"):
+            continue
+        kept.append(line)
+    return "\n".join(kept)
+
+
 def private_order(order):
     personal = decrypt_personal(order.get("secret", ""))
     result = {
@@ -584,7 +594,9 @@ class ShopHandler(SimpleHTTPRequestHandler):
             self.send_json(403, {"error": "비밀번호가 올바르지 않습니다."})
             return
         clear_failures(key)
-        self.send_json(200, private_order(order))
+        view = private_order(order)
+        view["noticeText"] = notice_text_for_customer(view.get("noticeText", ""))
+        self.send_json(200, view)
 
     def delete_own_order(self, body):
         with ORDER_LOCK:
